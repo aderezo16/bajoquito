@@ -108,7 +108,7 @@ export function buildSurface() {
     while (xs < x1 - 0.6) {
       const ww = r.pick([1.2, 1.5, 1.8]);
       const xe = Math.min(x1, xs + ww);
-      if (skipNear >= 0 && Math.abs((xs + xe) / 2 - stationX(skipNear)) < 1.8) { tree(g, r, (xs + xe) / 2, z0 + 0.8, 0.8); xs = xe; continue; }
+      if (skipNear >= 0 && Math.abs((xs + xe) / 2 - stationX(skipNear)) < 1.8) { const tx = (xs + xe) / 2; if (!KEEP_CLEAR.some(c => tx > c[0] - 0.35 && tx < c[2] + 0.35 && z0 + 0.8 > c[1] - 0.35 && z0 + 0.8 < c[3] + 0.35)) tree(g, r, (xs + xe) / 2, z0 + 0.8, 0.8); xs = xe; continue; }
       if (xe - xs > 0.8) house(g, r, xs, z0 + 0.3, xe - xs - 0.18, z1 - z0 - 0.55, 0.32 + r.next() * 0.14, r.pick(PALETTE.wallSouth), r.pick(PALETTE.roofSouth));
       xs = xe;
     }

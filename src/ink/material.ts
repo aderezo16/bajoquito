@@ -25,7 +25,9 @@ export const PEN = {
   uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) },
   uPlaza: { value: new THREE.Vector2() },
   /** Openings cut in the ground (escalator pits): x0, z0, x1, z1. */
-  uHole: { value: new THREE.Vector4(1, 1, -1, -1) },
+  uHole: { value: [0, 1, 2].map(() => new THREE.Vector4(1, 1, -1, -1)) },
+  /** How much the colour of a neighbourhood spreads across the avenue, compared with along it. */
+  uSpread: { value: .62 },
   /** Where the line starts and ends (x). */
   uLine: { value: new THREE.Vector2(0, 0) },
 };
@@ -35,18 +37,18 @@ varying vec3 vInkW; varying vec3 vInkV; flat varying float vTex;
 attribute float aTex; uniform float uTime, uWind; uniform vec4 uWave;
 `;
 /** Openings in the ground: one stair per station and the escalator pit. */
-const HOLES = /* glsl */`uniform vec4 uHole; uniform vec2 uLine; uniform vec2 uGrid; bool inHole(vec3 w){ float x = mod(w.x-uGrid.x+uGrid.y*.5, uGrid.y)-uGrid.y*.5; return (abs(x) < .46 && w.z > 1.78 && w.z < 2.54 && w.x > uLine.x && w.x < uLine.y) || (w.x > uHole.x && w.x < uHole.z && w.z > uHole.y && w.z < uHole.w); }`;
+const HOLES = /* glsl */`uniform vec4 uHole[3]; uniform vec2 uLine; uniform vec2 uGrid; bool inHole(vec3 w){ float x = mod(w.x-uGrid.x+uGrid.y*.5, uGrid.y)-uGrid.y*.5; if (abs(x) < .46 && w.z > 1.78 && w.z < 2.54 && w.x > uLine.x && w.x < uLine.y) return true; for (int i=0;i<3;i++) if (w.x > uHole[i].x && w.x < uHole[i].z && w.z > uHole[i].y && w.z < uHole[i].w) return true; return false; }`;
 const PARS = HOLES + /* glsl */`
 layout(location = 1) out highp vec4 gInk;
 layout(location = 2) out highp vec4 gTex;
 varying vec3 vInkW; varying vec3 vInkV; flat varying float vTex;
-uniform float uFlag, uKeep, uHill, uPen, uDetail, uTime, uRain, uCloud; uniform vec3 uPr[15], uRight, uUp; uniform vec2 uPlaza;
+uniform float uSpread, uFlag, uKeep, uHill, uPen, uDetail, uTime, uRain, uCloud; uniform vec3 uPr[15], uRight, uUp; uniform vec2 uPlaza;
 vec3 inkS(vec3 c){ return mix(1.055*pow(max(c,0.),vec3(1./2.4))-.055, c*12.92, step(c,vec3(.0031308))); }
 float inkP(vec3 w){
   if (uKeep > .5 || uFlag > 5.5) return 1.;
   if (uFlag > 4.5) return uHill;
   int i = int(floor((w.x-uGrid.x)/uGrid.y+.5)); float p = 0.;
-  for (int j=-1;j<=1;j++){ vec3 c = uPr[clamp(i+j,0,14)]; p = max(p, smoothstep(c.z+1., c.z-1., length((w.xz-c.xy)*vec2(1.,.62)))); }
+  for (int j=-1;j<=1;j++){ vec3 c = uPr[clamp(i+j,0,14)]; p = max(p, smoothstep(c.z+1., c.z-1., length((w.xz-c.xy)*vec2(1.,uSpread)))); }
   return p;
 }
 float h1(vec2 p){ p = fract(p*vec2(.1031,.1030)); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }

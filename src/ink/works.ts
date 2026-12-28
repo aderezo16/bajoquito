@@ -113,8 +113,8 @@ export class Works {
   t = -1; mode: 'none' | 'fix' | 'sign' | 'done' = 'none'; pace = 1; private at: 'pit' | 'hang' | 'rest' = 'pit'; private rider = 0; private riders: { a: Person; x: number }[] = []; private fired = new Set<string>(); private sign: Thing | null = null;
   /** Fixes the attach point of the piece, measured from the top landing. */
   private static HOOK = new THREE.Vector3(.72, .42, 0);
-  constructor(private X: number, readonly stage: Stage) {
-    this.top = new THREE.Vector3(X - 1.02, .036, Z0); PEN.uHole.value.set(X - .98, Z0 - .27, X + .62, Z0 + .27);
+  constructor(private X: number, readonly stage: Stage, slot = 0, private lady = true) {
+    this.top = new THREE.Vector3(X - 1.02, .036, Z0); PEN.uHole.value[slot].set(X - .98, Z0 - .27, X + .62, Z0 + .27);
     // the pit: four walls going down
     const g = new Geo(), W = n('#CBD6EC'), x0 = X - .98, x1 = X + .62; g.box(X - 1.5, 0, Z0 - .44, 2.75, .036, .9, n('#FBF7EC')); g.box(x0, -1.3, Z0 - .29, x1 - x0, 1.3, .02, W); g.box(x0 - .02, -1.3, Z0 - .29, .02, 1.3, .58, W); g.box(x1, -1.3, Z0 - .29, .02, 1.3, .58, W); g.box(x0, -1.32, Z0 - .29, x1 - x0, .02, .58, n('#2B4BA0'));
     for (const z of [Z0 - .33, Z0 + .27]) g.roundBox(x0 - .04, .02, z, x1 - x0 + .08, .06, .05, n('#7E97CC'), .012); g.roundBox(x1, .02, Z0 - .33, .05, .06, .65, n('#7E97CC'), .012);
@@ -122,12 +122,12 @@ export class Works {
     this.group.add(g.build(solid(), glow(), 'foso'));
     const tg = new Geo(); for (const x of [-.5, .5]) { for (const s of [-1, 1]) { tg.beam(x - .1, 0, x, .3, s * .24, .03, .03, n('#8A5A34')); tg.beam(x + .1, 0, x, .3, s * .24, .03, .03, n('#8A5A34')); } tg.box(x - .03, .29, -.3, .06, .04, .6, n('#F9D9A0')); } this.trest = tg.build(live(), glow()); this.trest.position.set(X + .1, 0, Z0 + 1.37); this.trest.visible = false; this.group.add(this.trest);
     this.stairs.group.position.copy(Works.HOOK).multiplyScalar(-1); this.piece.add(this.stairs.group); this.group.add(this.piece, this.physics.group, this.crane.group); this.physics.onHit = (x, z, v) => { this.stage.bits.dust(x, .02, z, Math.min(6, 2 + Math.round(v)), .10 + v * .03); if (v > 2.6) this.stage.shake(.25); };
-    this.carmen = this.newCarmen(); this.reset();
+    this.carmen = this.newCarmen(); if (!lady) this.carmen.alive = false; this.reset();
   }
   private newCarmen() { return this.stage.people.spawn(new THREE.Vector3(this.X - 1.72, 0, Z0 + .45), [], { puppet: true, tag: 'carmen', keep: true, tall: .92, stance: 'idle', mask: wear('shortHair', 'bun', 'skirt', 'shawl', 'glasses', 'cane'), tint: ['#E8B48E', '#DDE3EE', '#3E5BA9', '#3E5BA9', '#F7C552'] })!; }
   reset() {
     this.mode = 'none'; this.t = -1; this.pace = 1; this.fired.clear(); this.at = 'pit'; this.crew.forEach(c => (c.a.alive = false)); this.crew = []; this.riders.forEach(r => (r.a.alive = false)); this.riders = []; this.crane.group.visible = false; this.trest.visible = false; this.stage.fleet.blocks.length = 0; this.stage.fleet.rush = null; this.physics.things.forEach(t => (t.die = Math.min(t.die, .3))); this.sign = null;
-    this.stairs.crack(); this.stairs.set(false); this.seat(); if (!this.carmen.alive) this.carmen = this.newCarmen(); this.carmen.pos.set(this.X - 1.72, 0, Z0 + .45); this.carmen.heading = .5; this.carmen.stance = 'idle'; this.carmen.gesture = null; this.carmen.scale = 1;
+    this.stairs.crack(); this.stairs.set(false); this.seat(); if (!this.carmen.alive && this.lady) this.carmen = this.newCarmen(); this.carmen.pos.set(this.X - 1.72, 0, Z0 + .45); this.carmen.heading = .5; this.carmen.stance = 'idle'; this.carmen.gesture = null; this.carmen.scale = 1;
     this.physics.add(barrier(), [.54, .32, .16], [this.X - 1.3, .18, Z0], { yaw: Math.PI / 2 - .1, kind: 'valla' });
   }
   private seat() { this.piece.position.copy(this.top).add(Works.HOOK); this.piece.quaternion.identity(); }
@@ -181,7 +181,7 @@ export class Works {
   /** Neighbours use it: they walk to the top, stand on a step and let it carry them down. */
   private ride(dt: number) {
     const { people } = this.stage; this.rider -= dt;
-    if (this.rider <= 0) { this.rider = 1.5 + Math.random(); let a: Person | null = null; if (!this.fired.has('carmen')) { this.fired.add('carmen'); a = this.carmen; } else { let bd = 3; for (const p of people.agents) if (p.alive && !p.puppet && p.tag === 'sup' && p.pos.z > 1.5 && p.pos.y > -.02) { const d = Math.hypot(p.pos.x - this.top.x + .4, p.pos.z - Z0); if (d < bd) { bd = d; a = p; } } } if (a) { a.puppet = true; a.gesture = null; this.riders.push({ a, x: -.35 }); } }
+    if (this.rider <= 0) { this.rider = 1.5 + Math.random(); let a: Person | null = null; if (this.lady && !this.fired.has('carmen')) { this.fired.add('carmen'); a = this.carmen; } else { let bd = 3; for (const p of people.agents) if (p.alive && !p.puppet && p.tag === 'sup' && p.pos.z > 1.5 && p.pos.y > -.02) { const d = Math.hypot(p.pos.x - this.top.x + .4, p.pos.z - Z0); if (d < bd) { bd = d; a = p; } } } if (a) { a.puppet = true; a.gesture = null; this.riders.push({ a, x: -.35 }); } }
     for (let i = this.riders.length - 1; i >= 0; i--) {
       const r = this.riders[i], a = r.a, ahead = this.riders.slice(0, i).some(o => o.x < r.x + .3 && o.x > -.34);
       if (r.x <= -.35) { const wait = ahead ? -.3 : 0; if (people.drive(a, this.top.x - .35 + wait, Z0, .55, dt, Math.PI / 2) && !ahead) r.x = -.349; }
