@@ -95,7 +95,7 @@ async function mes() {
   P.caso = casoDe(S, m); P.fase = 'caso'; guarda(P); await y(espera(1500)); await caso();
 }
 async function caso() {
-  const k = CASOS[P.caso], antes = visto(); ocupado = true; P.lugar = k.lugar; fotoMes = null; await y(c.irA(k.lugar, 1500)); foco(k.lugar, true, true); if (k.id === 'carmenMal') c.protesta('st7'); suena('aviso');
+  const k = CASOS[P.caso], antes = visto(); ocupado = true; P.lugar = k.lugar; fotoMes = null; if (k.lugar.startsWith('st') && c.vista === 'abajo') await y(c.ponVista('arriba')); await y(c.irA(k.lugar, 1500)); foco(k.lugar, true, true); if (k.id === 'carmenMal') c.protesta('st7'); suena('aviso');
   const q: Quien2 = { quien: k.quien, animo: 'mal' }, elegido = await y(new Promise<number>(ok => { const l: Boton[] = k.o.map((o, i) => ({ t: o.t, s: di(o.s, S), f: b => firma(b, () => ok(i)) })); tira.abre('op', q, TX.toca(nombreDe(k.lugar)), tira.dice(k.h, k.p), tira.opciones(l)); if (S.mes === 1) setTimeout(() => guia('caso', '#tira .opciones', 'arriba'), 900); }));
   const o = k.o[elegido], faltas = S.est.map(e => e.falta); finGuia(); tira.cierra(); foco(k.lugar); o.f(S); P.fase = 'mesa'; const t = di(o.tit, S), bien = di(o.bien ?? true, S), id = k.id + elegido; P.canto = o.g; guardaTitular(id, t, k.lugar); guarda(P);
   const obras = faltas.map((f, i) => (f && !S.est[i].falta ? i : -1)).filter(i => i >= 0); void cuenta(antes, o.t).then(n => { if (n && S.mes === 1) guia('tablero', '#hud .tablero', 'abajo'); });
