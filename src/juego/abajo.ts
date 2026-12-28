@@ -134,7 +134,7 @@ export class Abajo {
     for (const [x, z, f] of [[1.6, 5.05, 0], [4.4, 6.35, .3], [6.6, 7.4, -.6]]) pone(B + x, z, f, x > 6 ? 'phone' : 'look', wear('shortHair', 'vest', 'cap'), casco);
     for (const [x, z] of [[1.4, 5.5], [3.15, 5.5], [4.9, 5.5], [1.4, 6.8], [4.9, 6.8]]) pone(C + x, z, Math.PI, 'idle', wear(x > 3 && x < 4 ? 'shortHair' : 'longHair', 'glasses'), ['', '', '#FBF7EC', '#2B4BA0']);
   }
-  private cerca(i: number) { return Math.abs(stationX(i) - this.foco) < SPACING * 2.4; }
+  private cerca(i: number) { return Math.abs(stationX(i) - this.foco) < SPACING * 3.1; }
   private espera(i: number, dir: 1 | -1, ya = false) {
     const x = stationX(i), z = dir > 0 ? -1.62 - rnd(0, .55) : 1.62 + rnd(0, .55); let sx = x + rnd(-1.0, 2.3); for (const c of [-.35, 1.05, 2.3]) if (dir > 0 && Math.abs(sx - x - c) < .18) sx += .3; const s = V(sx, z, PLAT), puerta = V(x + (Math.round((sx - x) / .66)) * .66, dir > 0 ? -1.42 : 1.42, PLAT);
     const subir: Move[] = [{ wait: () => this.trenes.parado(i, dir) }, { to: puerta }, { to: V(puerta.x, dir > 0 ? -.95 : .95, PLAT) }, { vanish: true }], entra: Move[] = dir > 0 ? [{ to: V(x - 1.05, BACK + .36, PLAT) }, { to: V(x - .85, -2.3, PLAT) }] : [{ to: V(x - 1.6, 2.1, PLAT) }];
@@ -142,10 +142,11 @@ export class Abajo {
   }
   private bajan(i: number, dir: 1 | -1) { if (!this.group.visible || !this.cerca(i)) return; const x = stationX(i), c = 1 + Math.floor(Math.random() * (1.5 + this.lleno * 3)); for (let k = 0; k < c; k++) { const dx = x + rnd(-1, 2), z = dir > 0 ? -1.2 : 1.2; this.gente.spawn(V(dx, z, PLAT), [{ to: V(dx, dir > 0 ? -1.75 : 1.8, PLAT) }, ...(dir > 0 ? [{ to: V(x - .9, -2.5, PLAT) }, { to: V(x - 1.05, BACK + .34, PLAT) }, { to: V(x - 2.34, BACK + .34, 1.6) }] : [{ to: V(x - 1.7, 2.25, PLAT) }, { to: V(x - 2.5, 2.25, PLAT) }]), { vanish: true }], { tag: 'sale' }); } }
   /** Fills the platforms at once, for the first look. */
-  puebla() { for (let i = 0; i < 15; i++) if (this.cerca(i)) for (const d of [1, -1] as const) { const hay = this.gente.agents.filter(a => a.alive && a.tag === `e${i}${d}`).length; for (let k = hay; k < 1 + this.lleno * 7; k++) this.espera(i, d, true); } }
+  private lleno0 = 1e9;
+  puebla() { this.lleno0 = this.foco; for (let i = 0; i < 15; i++) if (this.cerca(i)) for (const d of [1, -1] as const) { const hay = this.gente.agents.filter(a => a.alive && a.tag === `e${i}${d}`).length; for (let k = hay; k < 1 + this.lleno * 7; k++) this.espera(i, d, true); } }
   /** The train lifted on the jacks changes, the crew goes on. */
   update(dt: number, view: { x0: number; x1: number; z0: number; z1: number }) {
-    this.T += dt; this.trenes.update(dt, this.izado); if (this.T > this.next) { this.next = this.T + .45; for (let i = 0; i < 15; i++) if (this.cerca(i)) for (const d of [1, -1] as const) { const hay = this.gente.agents.filter(a => a.alive && a.tag === `e${i}${d}`).length; if (hay < 1 + this.lleno * 7 && Math.random() < .3) this.espera(i, d); } }
+    this.T += dt; if (Math.abs(this.foco - this.lleno0) > SPACING * 1.4) this.puebla(); this.trenes.update(dt, this.izado); if (this.T > this.next) { this.next = this.T + .45; for (let i = 0; i < 15; i++) if (this.cerca(i)) for (const d of [1, -1] as const) { const hay = this.gente.agents.filter(a => a.alive && a.tag === `e${i}${d}`).length; if (hay < 1 + this.lleno * 7 && Math.random() < .3) this.espera(i, d); } }
     for (const q of this.equipo) { q.t -= dt; if (q.t < 0) { q.t = rnd(5, 14); if (q.a.stance === 'work') this.gente.gesture(q.a, 'look', rnd(1.5, 3)); } }
     this.gente.update(dt, view);
   }

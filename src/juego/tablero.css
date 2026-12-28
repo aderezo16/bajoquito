@@ -22,6 +22,7 @@
 
 /* Lo que viaja entre la ciudad y la barra */
 .viaja { position: fixed; left: 0; top: 0; z-index: 4; width: calc(var(--u) * 34); height: calc(var(--u) * 34); border-radius: 50%; background: var(--yellow); border: max(2px, calc(var(--u) * 4)) solid var(--ink); pointer-events: none; will-change: transform; } .viaja.moneda { box-shadow: inset 0 0 0 calc(var(--u) * 4) #DDA02F; } .viaja.triste { background: #9FB4E2; }
+@media (max-aspect-ratio: 3/2) { .dato, .motivo, .tablero .nombre { padding-left: calc(var(--u) * 17); padding-right: calc(var(--u) * 17); } }
 @media (max-width: 900px) { .dato span { display: none; } .dato.mes { min-width: 0; } .dato, .motivo { padding-left: calc(var(--u) * 16); padding-right: calc(var(--u) * 16); } .motivo span { display: none; } }
 /* La bisagra: una línea fina para que se entienda que la tarjeta gira. */
 .tarjeta::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #1C2750; opacity: .7; }

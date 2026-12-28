@@ -57,7 +57,7 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix
 float pen(float d, float a, float k){ return (1.-smoothstep(uPen*k-.55, uPen*k+.55, abs(d)/a))*(1.-smoothstep(.10,.24,a)); }
 float joint(float c, float k){ return pen(fract(c-.5)-.5, max(fwidth(c),1e-5), k); }
 /** Lamps and station mouths light what they have around: only seen in the night edition. */
-float lampLight(vec3 w){ float x = mod(w.x-uGrid.x+uGrid.y*.5, uGrid.y)-uGrid.y*.5; vec3 a = vec3(x+2.18,w.y*.6,w.z-2.95), b = vec3(x-2.18,w.y*.6,w.z+1.55), c = vec3(x,(w.y-.4)*.7,w.z-2.2); return clamp(1.15*exp(-dot(a,a)*1.5)+1.15*exp(-dot(b,b)*1.5)+1.05*exp(-dot(c,c)*1.1),0.,1.); }
+float lampLight(vec3 w){ float n = (w.x-uGrid.x)/uGrid.y; if (n < -.6 || n > 14.6) return 0.; float x = mod(w.x-uGrid.x+uGrid.y*.5, uGrid.y)-uGrid.y*.5; vec3 a = vec3(x+2.18,w.y*.6,w.z-2.95), b = vec3(x-2.18,w.y*.6,w.z+1.55), c = vec3(x,(w.y-.4)*.7,w.z-2.2); return clamp(1.15*exp(-dot(a,a)*1.5)+1.15*exp(-dot(b,b)*1.5)+1.05*exp(-dot(c,c)*1.1),0.,1.); }
 vec3 texInk(int t, vec3 w, vec3 n, float lit){
   vec2 s = vec2(dot(w,uRight), dot(w,uUp)); float sh = 1.-smoothstep(.05,.4,lit), ink = 0., shine = 0., tone = 0.;
   if (t==1) {                                                        // clay tiles: even rows of scallops

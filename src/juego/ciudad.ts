@@ -108,12 +108,12 @@ export function creaCiudad(canvas: HTMLCanvasElement) {
   function ponVista(v: Vista) {
     if (v === vista) return cambiando ?? Promise.resolve();
     return (cambiando = (async () => {
-      await tween(240, k => { ink.flash = k; }); vista = v; const b = v === 'abajo'; capa(b); bordes(b); rig.target.x = Math.max(rig.bounds.x0, Math.min(rig.bounds.x1, rig.target.x)); rig.target.z = Math.max(rig.bounds.z0, Math.min(rig.bounds.z1, rig.target.z)); rig.apply(); marcado = resaltado = null; sub.foco = rig.target.x; if (b) sub.puebla(); api.onVista(v);
+      await tween(240, k => { ink.flash = k; }); vista = v; const b = v === 'abajo'; capa(b); bordes(b); rig.target.x = Math.max(rig.bounds.x0, Math.min(rig.bounds.x1, rig.target.x)); rig.target.z = Math.max(rig.bounds.z0, Math.min(rig.bounds.z1, rig.target.z)); rig.apply(); resaltado = null; pinta(); sub.foco = rig.target.x; if (b) sub.puebla(); api.onVista(v);
       await tween(320, k => { ink.flash = 1 - k; }); ink.flash = 0; cambiando = null;
     })());
   }
   async function irA(id: string, ms = 1100, zoom?: number) { const p = PUNTO[id]; if (!p) return; const v: Vista = deAbajo(id) ? 'abajo' : id.startsWith('st') ? vista : 'arriba'; if (v !== vista) { const g = ponVista(v); await espera(calm.matches ? 0 : 240); rig.target.x = p.mira[0]; rig.apply(); void g; } rig.flyTo(p.mira[0], v === 'abajo' && id.startsWith('st') ? .6 : p.mira[1], zoom ?? p.mira[2], ms, 0); await espera(calm.matches ? 0 : ms); }
-  const enPantalla = (id: string) => { const p = PUNTO[id]; tip.set(p.x, vista === 'abajo' && id.startsWith('st') ? 2.1 : p.y, p.z).project(rig.camera); return { x: (tip.x + 1) / 2 * innerWidth, y: (1 - tip.y) / 2 * innerHeight, visible: tip.x > -1.02 && tip.x < 1.02 && tip.y > -1 && tip.y < 1.02 && deAbajo(id) === (vista === 'abajo') || (id.startsWith('st') && tip.x > -1.02 && tip.x < 1.02) }; };
+  const enPantalla = (id: string) => { const p = PUNTO[id]; tip.set(p.x, vista === 'abajo' && id.startsWith('st') ? 2.1 : p.y, p.z).project(rig.camera); return { x: (tip.x + 1) / 2 * innerWidth, y: (1 - tip.y) / 2 * innerHeight, visible: tip.x > -1.02 && tip.x < 1.02 && tip.y > -1 && (id.startsWith('st') || deAbajo(id) === (vista === 'abajo')) }; };
   let marcado: string | null = null, resaltado: string | null = null;
   const pinta = () => { tinta.forEach((m, id) => { m.userData.ink.value = id === marcado ? FLAG.focus : id === resaltado ? FLAG.hover : FLAG.solid; }); ink.hasFocus = !!marcado && vista === 'arriba'; };
   const ray = new THREE.Raycaster(), en = new THREE.Vector2(), hitsArriba = sup.places.flatMap(p => p.hit);

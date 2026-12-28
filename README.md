@@ -1,43 +1,41 @@
-# Bajo Quito
+# Metro de la Capital
 
-Juego web sobre la gestión del Metro de una ciudad inspirada en Quito. Personas e instituciones ficticias; mezcla datos públicos con supuestos marcados.
+Juego web sobre la gestión del Metro de una ciudad inspirada en Quito. Personas e instituciones ficticias; mezcla datos públicos con supuestos marcados. Una partida son doce meses y dura unos 25 minutos.
 
-Dos páginas:
-
-- **`index.html` — el juego.** Ciudad en 3D con las 15 estaciones (superficie y bajo tierra) y, encima, la interfaz y la lógica del juego: episodios, fichas de acción, ventanas de cada edificio, Concejo, Gallito, finanzas, bandeja, eventos, tutorial y final.
-- **`catalogo.html` — el taller de modelos.** Para ajustar cada modelo 3D (controles, interruptores de partes y un chat que agrega o quita piezas) y guardar los ajustes.
+| Página | Qué es |
+|---|---|
+| `index.html` | **El juego** («Tinta viva»): mandato continuo de 12 meses |
+| `prueba.html` | Prueba del motor de tinta con una sola decisión y los controles de línea, punto y sombra |
+| `catalogo.html` | Taller de modelos: ajustar cada modelo 3D y guardar los ajustes |
+| `clasico.html` | La versión anterior (prototipo v0.9 sobre la ciudad 3D), para consultar |
 
 ## Cómo está hecho
 
-- **Three.js** para la ciudad, **TypeScript** para el código 3D y **Vite** para compilar.
-- La **lógica y las ventanas del juego** vienen del prototipo v0.9 y viven en `legacy/parts/*.js` (scripts que comparten un mismo ámbito). Vite los une en orden y los pone en la página del juego (`vite.config.ts`, plugin `legacy-game`).
-- El juego y la ciudad hablan por `window.BQ3D` (`src/main.ts`):
-  - el juego le dice a la ciudad qué pasó (`apply`): salud de los trenes, escaleras dañadas, fallas, publicidad, limpieza, apagones, repuestos en bodega, mantenimiento en el taller, protestas, escándalos, ánimo de cada zona, lluvia, frecuencia de trenes y buses;
-  - la ciudad mueve los marcadores del juego sobre cada edificio y, al hacer clic en un edificio 3D, abre su ventana;
-  - `focus` lleva la cámara al edificio de la ventana o del paso del tutorial; `setBuildings` y `rise` muestran los edificios que se abren en cada episodio.
-- Cámara fija tipo maqueta (ortográfica) con arrastre, inercia, zoom con rueda o pellizco. La barra de la línea (abajo a la izquierda) lleva a cualquier estación.
-- En el juego la geometría se arma con menos detalle (`Geo.lowDetail`); el taller usa el detalle completo. Si el equipo va lento, el juego baja la resolución sola.
+**Three.js** para la ciudad, **TypeScript** y **Vite**. El juego nuevo vive en `src/juego/` y separa las reglas del dibujo:
 
-## Carpetas
-
-| Carpeta | Qué hay |
+| Archivo | Qué hay |
 |---|---|
-| `legacy/parts/` | Lógica e interfaz del juego (modelo económico, episodios, personajes, ventanas, flujo del mes, eventos, tutorial). `50_city3d.js` es el puente con la ciudad 3D |
-| `legacy/game.css` | Estilos de la interfaz del juego |
-| `src/main.ts` | La ciudad 3D y el puente `BQ3D` |
-| `src/game/effects.ts` | Todo lo que en la ciudad responde al juego |
-| `src/world/` | Trazado de la línea y barrios (`config.ts`), superficie, subsuelo, rutas de la gente |
-| `src/models/` | **Registro de modelos**: cada elemento con sus versiones; el juego usa solo la *aprobada* |
-| `src/models/approvals.ts` | Qué versión usa el juego y qué ajustes del taller se convirtieron en versión |
-| `src/engine/` | Geometría, cámara, multitudes, buses, trenes, semáforos |
-| `src/catalog/` | Taller de modelos y su chat |
-| `tests/` | Pruebas automáticas |
+| `modelo.ts` | Las reglas: dinero, gente, trenes, repuestos, fallas, votación. Sin dibujo y con semilla, así una partida guardada sigue igual |
+| `guion.ts` | Personajes, los 20 casos con sus dos respuestas, vecinos, titulares y finales |
+| `mesa.ts` | Qué se puede hacer en cada lugar y qué sugiere la gente |
+| `textos.ts` | Las palabras del juego: botones, metas, guía |
+| `ciudad.ts` | La ciudad en tinta, arriba y bajo tierra, y todo lo que el juego le pide (arreglar, dañar, noche, lluvia, foto) |
+| `abajo.ts`, `averias.ts`, `retratos.ts` | Andenes, taller, bodega y control; los problemas de cada estación; las caras |
+| `tablero.ts`, `tira.ts`, `paginas.ts` | El tablero de arriba, la tira de abajo y las páginas (periódico, votación, final, hemeroteca) |
+| `main.ts` | La historia de cada mes, de principio a fin |
+| `partida.ts`, `sonido.ts` | Guardado en el navegador y sonidos hechos por código |
 
-## Cómo pasa un modelo del taller al juego
+El motor de dibujo está en `src/ink/` (tinta, personas con esqueleto, buses, grúas, palomas) y el trazado de la ciudad en `src/world/`.
 
-1. En el taller ajustas el modelo y aprietas «Guardar mis ajustes».
-2. Le pides a Claude «pasa X al juego»: los ajustes guardados se convierten en una versión nueva en `src/models/approvals.ts` y se aprueban.
-3. Pruebas, compilación y publicación.
+### Tres reglas que conviene no romper
+
+1. **Tres tintas.** Azul es la ciudad, amarillo es lo que funciona y rojo es solo lo que espera tu firma.
+2. **Tres voces.** La tira es la gente, el periódico son los medios y el sello eres tú.
+3. **Se decide en la ciudad.** Nada de ventanas grandes para firmar: la cámara va al lugar y las opciones salen abajo.
+
+### Equilibrio
+
+`tests/balance.test.ts` juega miles de años enteros: recortar el mantenimiento nunca gana, no hacer nada pierde, y hacer caso a lo que pide la gente gana cerca de 8 de cada 10 veces. Si cambias un número en `modelo.ts`, corre `npm test`.
 
 ## Comandos
 

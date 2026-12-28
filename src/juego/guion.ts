@@ -209,6 +209,9 @@ export function aviso(a: { k: string; st?: number; n?: number }, s: Estado): { t
   return { t: '' };
 }
 
+/** What is said the day a train stops inside the tunnel. */
+export const CANTO_FALLA: Canto = { n: 'Valeria Proaño', u: 'valeproano', t: 'Conocí el túnel del Metro caminando. Es largo, y nadie venía a cobrarme.' };
+
 // ---------- the end ----------
 export const ESTILO = {
   taller: { n: 'Mano de taller', d: 'Pusiste primero los trenes. Los técnicos te guardan una silla en el almuerzo.' },
@@ -221,18 +224,18 @@ export function titularFinal(s: Estado): Titular {
   if (s.fin === 'caja') return { h: 'El Metro se quedó sin caja', p: 'El Municipio intervino la empresa y pidió la renuncia de la gerencia. Los trenes siguen, por ahora.' };
   if (s.fin === 'gente') return { h: 'La ciudad perdió la paciencia', p: 'Después de meses de quejas, el Alcalde pidió la renuncia de la gerencia del Metro.' };
   const v = s.voto!, n = enColor(s), t = v.toFixed(1).replace('.', ',') + ' %';
-  if (v >= 62) return { h: 'La capital dice que siga', p: `El ${t} votó para que la gerencia del Metro continúe. ${n} de las 15 estaciones funcionan como deben.` };
+  if (v >= 62) return { h: 'La capital dice que siga', p: `El ${t} votó para que la gerencia del Metro continúe. ${n === 15 ? 'Las 15' : `${n} de las 15`} estaciones funcionan como deben.` };
   if (v > 50) return { h: 'Se queda, por poco', p: `El ${t} votó por continuar. Hubo que contar dos veces en el sur.` };
   if (v > 42) return { h: 'Se va, por poco', p: `Solo el ${t} votó por continuar. ${parteColor(s) > .6 ? 'Las estaciones mejoraron, pero no alcanzó.' : 'Demasiadas estaciones siguen esperando.'}` };
   return { h: 'La capital pide un cambio', p: `Apenas el ${t} votó por continuar. ${15 - n} estaciones quedaron con problemas.` };
 }
 /** What happened, told with your own figures. */
 export function lecciones(s: Estado): { t: string; d: string }[] {
-  const T = s.cierres.reduce((a, c) => ({ v: a.v + c.viajes, i: a.i + c.pasajes, g: a.g + c.fijos + c.mantenimiento + c.deuda + c.buses, d: a.d + c.deuda }), { v: 0, i: 0, g: 0, d: 0 }), rec = s.cierres.filter(c => c.mantenimiento < 1).length, ped = s.hechos.filter(h => h.ok !== undefined), si = ped.filter(h => h.ok).length, llego = s.cierres.flatMap(c => c.avisos).find(a => a.k === 'llega');
+  const T = s.cierres.reduce((a, c) => ({ v: a.v + c.viajes, i: a.i + c.pasajes, g: a.g + c.fijos + c.mantenimiento + c.deuda + c.buses, d: a.d + c.deuda }), { v: 0, i: 0, g: 0, d: 0 }), rec = s.cierres.filter(c => c.mantenimiento < 1).length, ped = s.hechos.filter(h => h.ok !== undefined), si = ped.filter(h => h.ok).length, llego = s.cierres.flatMap(c => c.avisos).find(a => a.k === 'llega'), fallas = s.graves === 0 ? 'no tuviste fallas graves' : s.graves === 1 ? 'tuviste una falla grave' : `tuviste ${s.graves} fallas graves`;
   return [
     { t: 'El pasaje paga una parte', d: `Cada pasajero puso ${usd(T.i * 1e6 / T.v, 2)} y su viaje costó ${usd(T.g * 1e6 / T.v, 2)}.` },
     { t: 'La deuda ya estaba', d: `Pagaste ${usd(T.d, 1)} por la construcción del Metro. Eso se firmó antes de que llegaras.` },
-    { t: 'El taller cobra después', d: rec ? `Recortaste el mantenimiento ${rec} ${rec === 1 ? 'mes' : 'meses'} y tuviste ${s.graves} ${s.graves === 1 ? 'falla grave' : 'fallas graves'}.` : `Nunca recortaste el mantenimiento y tuviste ${s.graves} ${s.graves === 1 ? 'falla grave' : 'fallas graves'}.` },
+    { t: 'El taller cobra después', d: rec ? `Recortaste el mantenimiento ${rec} ${rec === 1 ? 'mes' : 'meses'} y ${fallas}.` : `Nunca recortaste el mantenimiento y ${fallas}.` },
     { t: 'Comprar toma meses', d: llego ? `Tus repuestos tardaron ${llego.n} meses en llegar.` : s.hechos.some(h => h.k === 'compra') ? 'Pediste repuestos y el año se acabó antes de que llegaran.' : 'No pediste repuestos en todo el año.' },
     { t: 'No todo depende de ti', d: ped.length ? `Pediste ${ped.length} ${ped.length === 1 ? 'cosa' : 'cosas'} a otras personas y te dijeron que sí en ${si}.` : 'No le pediste nada a nadie.' },
   ];

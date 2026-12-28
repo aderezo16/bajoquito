@@ -5,7 +5,7 @@ import '@fontsource/ibm-plex-sans/latin-700.css';
 import './estilo.css';
 import { SLICE_X0, SLICE_X1 } from '../world/config';
 import { creaCiudad, type Calidad } from './ciudad';
-import { CASOS, FALTA, VECINOS, aviso, casoDe, costoObra, di, titularFinal, type Quien } from './guion';
+import { CANTO_FALLA, CASOS, FALTA, VECINOS, aviso, casoDe, costoObra, di, titularFinal, type Quien } from './guion';
 import { CUANDO, ABRE, abierto, accion, cuentas, meta, mueve, panel, sugerencias, usdm, type Accion, type Resultado, type Sugerencia } from './mesa';
 import { MESES, NOMBRES, cierraMes, enColor, trimestre as trimDe, type Estado } from './modelo';
 import { abre as abrePagina, cap, cierraPagina, final, hemeroteca, inicio, portada, trimestre, votacion } from './paginas';
@@ -131,7 +131,7 @@ function mesa() {
 }
 function volver() { if (ocupado) return; suena('abre'); mesa(); }
 function abrePanel(id: string, pedida = '') {
-  if (ocupado || P.fase !== 'mesa') return; if (!abierto(S, id)) { globo(id, TX.cerrado(nombreDe(id), CUANDO[ABRE[id]]), 2600); return; } finGuia(); callan(); panelDe = id; mesaVe(false); hud.hide(); suena('abre'); foco(id === 'finanzas' ? null : id, true); if (id !== 'finanzas') void c.irA(id, 900); pintaPanel(id, pedida);
+  if (ocupado || P.fase !== 'mesa') return; if (!abierto(S, id)) { globo(id, TX.cerrado(nombreDe(id), CUANDO[ABRE[id]]), 2600); return; } finGuia(); callan(); panelDe = id; mesaVe(false); hud.hide(); suena('abre'); foco(id === 'finanzas' ? null : id, true); if (id !== 'finanzas') corre(async () => { if (id.startsWith('st') && S.est[+id.slice(2)].falta && c.vista === 'abajo') void c.ponVista('arriba').then(() => c.irA(id, 700)); else await c.irA(id, 900); }); pintaPanel(id, pedida);
 }
 function pintaPanel(id: string, pedida = '') {
   const p = panel(S, id), sin = S.firmas === 0; const l: Boton[] = p.acciones.map(a => ({ t: a.t, s: a.s, no: a.no ?? (sin ? TX.sinFirmas : undefined), f: b => firma(b, () => corre(() => hace(id, a))) }));
@@ -155,14 +155,14 @@ async function hace(id: string, a: Accion) {
 }
 async function vota(g: HTMLElement, r: Resultado) {
   const s = el(`<div class="sillas ${r.votos!.length === 3 ? 'tres' : ''}">${r.votos!.map(() => '<i></i>').join('')}</div>`); g.firstElementChild!.append(s); await y(espera(600)); for (let i = 0; i < r.votos!.length; i++) { s.children[i].className = r.votos![i] ? 'si' : 'no'; suena(r.votos![i] ? 'moneda' : 'boton'); await y(espera(r.votos!.length === 3 ? 900 : i > 14 ? 260 : 130)); }
-  await y(espera(350)); g.querySelector('h2')!.textContent = nb(r.dice); g.classList.add(r.ok ? 'amarillo' : 'azul'); suena(r.ok ? 'bien' : 'mal');
+  await y(espera(350)); g.querySelector('h2')!.textContent = nb(r.dice); suena(r.ok ? 'bien' : 'mal');
 }
 
 // ---------- the month ends ----------
 const aCuadro = (k: HTMLCanvasElement) => { const m = document.createElement('canvas'); m.width = 360; m.height = 212; m.getContext('2d')!.drawImage(k, 0, 0, 360, 212); return m.toDataURL('image/jpeg', .72); };
 async function cierra() {
   if (ocupado) return; ocupado = true; finGuia(); mesaVe(false); hud.hide(); const ini = P.s.cierres.length ? P.s.cierres[P.s.cierres.length - 1] : { caja: 7.2, gente: 46, trenes: 80 }, cr = cierraMes(S), grave = cr.avisos.find(a => a.k === 'grave'); if (c.vista === 'abajo') await y(c.ponVista('arriba'));
-  let t = P.mesPortada!; if (grave) { lugarFoco = 'st' + grave.st; await y(c.irA(lugarFoco, 1300)); c.sub.trenes.pausa = 4; c.refleja(S); suena('mal'); await y(c.dana(grave.st!)); reacciona(lugarFoco, false); await y(espera(900)); const h = aviso(grave, S).h!; t = { ...t, h: h.h, p: h.p, id: 'grave' }; fotoMes = c.foto(lugarFoco); }
+  let t = P.mesPortada!; if (grave) { lugarFoco = 'st' + grave.st; await y(c.irA(lugarFoco, 1300)); c.sub.trenes.pausa = 4; c.refleja(S); suena('mal'); await y(c.dana(grave.st!)); reacciona(lugarFoco, false); await y(espera(900)); const h = aviso(grave, S).h!; t = { ...t, h: h.h, p: h.p, id: 'grave' }; P.canto = CANTO_FALLA; fotoMes = c.foto(lugarFoco); }
   const foto = fotoMes ?? c.foto(P.lugar), bien = !grave && cr.gente >= ini.gente - .5; archiva(t.id, t.h); P.portadas.push({ ...t, foto: aCuadro(foto) }); P.log.push(+bien);
   const R = { caja: S.caja - ini.caja, gente: S.gente - ini.gente, trenes: S.trenes - ini.trenes }, nom = MESES[cr.mes - 1]; P.motivos = { cash: { by: R.caja, why: 'en ' + nom }, people: { by: R.gente, why: 'en ' + nom }, trains: { by: R.trenes, why: 'en ' + nom } }; P.premio = cr.avisos.find(a => a.k === 'premio')?.st; P.fase = 'mes'; if (!S.fin) guarda(P);
   c.rig.flyTo(c.rig.target.x, -.4, .95, 1500); suena('tren'); await y(c.nochea(true)); const sig = S.fin ? '' : CASOS[casoPista()].pista;
@@ -172,7 +172,7 @@ async function cierra() {
 function casoPista() { const copia = JSON.parse(JSON.stringify(S)) as Estado; return casoDe(copia, S.mes); }
 async function acaba() {
   ocupado = true; olvida(); const s = S; document.body.classList.add('sin-tablero'); await y(c.nochea(false, 900));
-  if (s.fin === 'mandato') { c.rig.flyTo(SLICE_X0 + 8, 1, .85, 1200); await y(espera(1200)); await y(votacion(s.voto!, i => { c.rig.flyTo(SLICE_X0 + 8 + (SLICE_X1 - SLICE_X0 - 16) * i / 14, 1, .85, 900); const li = ol.querySelector(`[data-i="${i}"]`); li?.classList.add('nuevo'); })); if (s.voto! > 50) { c.fiesta('municipio', 6); await y(c.irA('municipio', 1300)); suena('gente'); await y(espera(1200)); } }
+  if (s.fin === 'mandato') { c.rig.flyTo(SLICE_X0 + 13, 1, .85, 1200); await y(espera(1200)); await y(votacion(s.voto!, i => { c.rig.flyTo(SLICE_X0 + 13 + (SLICE_X1 - SLICE_X0 - 26) * i / 14, 1, .85, 900); const li = ol.querySelector(`[data-i="${i}"]`); li?.classList.add('nuevo'); })); if (s.voto! > 50) { c.fiesta('municipio', 6); await y(c.irA('municipio', 1300)); suena('gente'); await y(espera(1200)); } }
   const T = titularFinal(s), f = c.foto(s.fin === 'mandato' ? 'municipio' : 'st7'), id = s.fin === 'caja' ? 'finCaja' : s.fin === 'gente' ? 'finGente' : 'fin' + (s.voto! >= 62 ? 62 : s.voto! > 50 ? 50 : s.voto! > 42 ? 42 : 0); archiva(id, T.h); await y(c.nochea(true, 900)); final(P, f, { otra: () => empieza(null) });
 }
 
@@ -210,10 +210,11 @@ function mide(now: number, dt: number) {
 
 // ---------- every frame ----------
 let ult = performance.now(), cuadros = 0, fpsT = ult, lento = 0, quieto = new URLSearchParams(location.search).has('quieto');
-const ponEn = (e: HTMLElement, id: string, dy = 0) => { const p = c.enPantalla(id), alto = hud.open ? 0 : $('hud').offsetHeight + e.offsetHeight + 10; e.style.transform = `translate(${p.x.toFixed(1)}px, ${Math.max(p.y - dy, p.y > 0 ? alto : 0).toFixed(1)}px) translate(-50%, -100%)`; e.style.visibility = p.visible ? '' : 'hidden'; };
+let techo = 0;
+const ponEn = (e: HTMLElement, id: string, dy = 0) => { const p = c.enPantalla(id), alto = techo + e.offsetHeight + 12; e.style.transform = `translate(${p.x.toFixed(1)}px, ${Math.max(p.y - dy, p.y > 0 ? alto : 0).toFixed(1)}px) translate(-50%, -100%)`; e.style.visibility = p.visible ? '' : 'hidden'; };
 function cuadro(now: number, dt: number) {
   const h = tira.abierta ? tira.caja.offsetHeight : mesaE.classList.contains('ve') ? mesaE.offsetHeight : 0, pag = !!document.querySelector('.pagina'); c.ponInset(pag ? 0 : (h - $('hud').offsetHeight * .7) / 2 / innerHeight); c.cuadro(now, dt); caras.pinta(now); platica(now); ponGuia();
-  if (!tag.hidden && lugarFoco) ponEn(tag, lugarFoco); for (const p of pines) ponEn(p.e, p.id, 14); for (const g of globos) ponEn(g.e, g.id, 18);
+  techo = Math.max(0, $('hud').lastElementChild!.getBoundingClientRect().bottom); if (!tag.hidden && lugarFoco) ponEn(tag, lugarFoco); for (const p of pines) ponEn(p.e, p.id, 14); for (const g of globos) ponEn(g.e, g.id, 18);
 }
 function bucle(now: number) {
   const raw = now - ult, dt = Math.min(.05, raw / 1000); ult = now; if (banco) mide(now, raw); cuadro(now, dt); cuadros++;
@@ -222,6 +223,6 @@ function bucle(now: number) {
 }
 try { const q = localStorage.getItem('metro-calidad') as Calidad | null; if (q && ['alta', 'media', 'baja'].includes(q)) { c.ponCalidad(q); $<HTMLSelectElement>('calidad').value = q; elegida = true; } } catch { /* default quality */ }
 c.refleja(S, true); linea(); c.calienta(900); if (!quieto) requestAnimationFrame(bucle);
-Object.assign(window as unknown as Record<string, unknown>, { __ti: { c, frame: cuadro, ink: c.ink, rig: c.rig, hud, tira, get P() { return P; }, get S() { return S; }, get ocupado() { return ocupado; }, empieza, abrePanel, mesa, cierra, abrePagina, cap, refleja: () => c.refleja(S, true), play() { quieto = false; ult = performance.now(); requestAnimationFrame(bucle); } } });
+Object.assign(window as unknown as Record<string, unknown>, { __ti: { c, frame: cuadro, ink: c.ink, rig: c.rig, hud, tira, get P() { return P; }, get S() { return S; }, get ocupado() { return ocupado; }, empieza, abrePanel, mesa, cierra, abrePagina, cap, prueba: { nuevaPartida, cierraMes, casoDe, CASOS, sugerencias, accion, mueve, titularFinal, portada, final, votacion, caras, globo }, refleja: () => c.refleja(S, true), play() { quieto = false; ult = performance.now(); requestAnimationFrame(bucle); } } });
 setTimeout(() => { $('carga').classList.add('fuera'); setTimeout(() => $('carga')?.remove(), 700); titulo(); }, 300);
 export type { Quien };
