@@ -8,7 +8,7 @@ import { Crossing } from './surface';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 /** What the game tells the crowds: where the camera is, how happy the city is, how full each station gets. */
-export const LIFE = { focusX: stationX(6), happy: 0.72, crowd: Array(15).fill(0.5) as number[] };
+export const LIFE = { focusX: stationX(6), happy: 0.72, crowd: Array(15).fill(0.5) as number[], /** most people walking around at once */ people: 70 };
 const near = (i: number, span = 2) => Math.abs(stationX(i) - LIFE.focusX) <= span * 5.8 + 3;
 /** Mood of someone who just showed up: happier city, more smiles. */
 function moodNow(): Mood { const h = LIFE.happy, r = Math.random(); return r < h * 0.95 ? 'h' : r < h * 0.95 + (1 - h) * 0.55 ? 'n' : 's'; }
@@ -87,8 +87,8 @@ export class SurfaceLife {
   update() {
     if (this.clock.t > this.next) {
       const alive = this.crowd.agents.filter(a => a.alive && a.tag === 'sup').length;
-      if (alive < 70) this.spawn();
-      this.next = this.clock.t + 0.35;
+      if (alive < LIFE.people) this.spawn();
+      this.next = this.clock.t + 24.5 / LIFE.people;
     }
   }
 }

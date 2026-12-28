@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tinta viva en movimiento</title>
+</head>
+<body>
+  <canvas id="scene" aria-label="Ciudad en 3D dibujada con tinta"></canvas>
+  <header id="hud">
+    <strong class="titular">Metro de la Capital</strong>
+    <span id="mes" aria-live="polite"><b>Marzo</b>, mes <i>3</i> de 12</span>
+    <ul>
+      <li><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="#F7C552" stroke="#131B3D" stroke-width="4"/><path d="M27 15c-2-3-10-3-10 2 0 6 11 3 11 9 0 5-9 5-12 1M22 9v26" fill="none" stroke="#131B3D" stroke-width="3.5"/></svg><span id="caja">USD 14,2 M</span></li>
+      <li><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="#FBF7EC" stroke="#131B3D" stroke-width="4"/><circle cx="15.5" cy="18" r="2.8" fill="#131B3D"/><circle cx="28.5" cy="18" r="2.8" fill="#131B3D"/><path id="boca" d="M14 28h16" fill="none" stroke="#131B3D" stroke-width="4" stroke-linecap="round"/></svg><span id="gente">Gente 62 %</span></li>
+      <li><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M8 34V13c0-5 5-8 14-8s14 3 14 8v21z" fill="#CBD6EC" stroke="#131B3D" stroke-width="4" stroke-linejoin="round"/><path d="M13 14h18v9H13z" fill="#131B3D"/><path d="M12 40l4-5M32 40l-4-5" stroke="#131B3D" stroke-width="4"/></svg><span>Trenes 71 %</span></li>
+    </ul>
+  </header>
+  <button id="aviso"><span>Te toca: La Alameda</span><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M4 1l16 30L36 1" fill="#C92F1E" stroke="#131B3D" stroke-width="4" stroke-linejoin="round"/></svg></button>
+  <section id="tira" aria-live="polite"></section>
+  <section id="portada" hidden></section>
+
+  <aside id="panel">
+    <button id="abrir" aria-expanded="true" aria-controls="cuerpo"><span>Prueba</span><b id="fps">midiendo</b></button>
+    <div id="cuerpo">
+      <button id="medir" class="rojo">Medir fluidez</button>
+      <p id="ver" aria-live="polite">Un recorrido de 10 segundos.</p>
+      <label>Grosor de línea<input id="sLinea" type="range" min="0.5" max="1.8" step="0.05" value="1"></label>
+      <label>Tamaño del punto<input id="sPunto" type="range" min="0.6" max="2" step="0.05" value="1"></label>
+      <label>Sombra<input id="sSombra" type="range" min="0" max="1.6" step="0.05" value="1"></label>
+      <div class="par"><button id="noche" aria-pressed="false">Noche</button><button id="copiar">Copiar</button></div>
+    </div>
+  </aside>
+  <div id="zoom"><button id="mas" aria-label="Acercar">+</button><button id="menos" aria-label="Alejar">−</button></div>
+  <div id="carga"><b class="titular">Metro de la Capital</b><span>Entintando la ciudad</span></div>
+  <script type="module" src="/src/prueba/main.ts"></script>
+</body>
+</html>

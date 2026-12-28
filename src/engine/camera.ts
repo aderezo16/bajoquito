@@ -13,7 +13,7 @@ export class CameraRig {
   zoom = 1; zmin = 0.5; zmax = 2.6;
   frustum = 15;                                  // world units visible vertically at zoom 1
   bounds: Bounds;
-  private elev = THREE.MathUtils.degToRad(33);
+  private elev: number;
   private yaw = THREE.MathUtils.degToRad(21);
   private dir = new THREE.Vector3();
   private right = new THREE.Vector3();
@@ -24,8 +24,8 @@ export class CameraRig {
   onChange: () => void = () => {};
   moving = false;
 
-  constructor(private el: HTMLElement, bounds: Bounds) {
-    this.bounds = bounds;
+  constructor(private el: HTMLElement, bounds: Bounds, elevation = 33) {
+    this.bounds = bounds; this.elev = THREE.MathUtils.degToRad(elevation);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
     this.dir.set(Math.sin(this.yaw) * Math.cos(this.elev), Math.sin(this.elev), Math.cos(this.yaw) * Math.cos(this.elev));
     this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));

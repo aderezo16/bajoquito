@@ -47,6 +47,8 @@ export class Crowd {
   private faces: THREE.Sprite[] = [];
   private faceMats: Record<Mood, THREE.SpriteMaterial>;
   showFaces = false;
+  /** Everyone's size (the ink style draws people a little larger so they read from afar). */
+  size = 1;
   readonly material: THREE.MeshStandardMaterial;
 
   constructor(readonly cap = 400) {
@@ -100,7 +102,7 @@ export class Crowd {
       if (!a.alive || n >= this.cap) continue;
       const bob = a.walking ? Math.abs(Math.sin(now * 9 + k)) * 0.02 : 0;
       tmpQ.setFromAxisAngle(up, a.heading);
-      tmpS.setScalar(Math.max(0.001, a.scale));
+      tmpS.setScalar(Math.max(0.001, a.scale * this.size));
       tmpM.compose(tmpP.set(a.pos.x, a.pos.y + bob, a.pos.z), tmpQ, tmpS);
       this.bodies.setMatrixAt(n, tmpM); this.heads.setMatrixAt(n, tmpM);
       this.bodies.setColorAt(n, a.color); this.heads.setColorAt(n, SKIN);
