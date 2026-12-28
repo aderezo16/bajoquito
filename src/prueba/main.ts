@@ -24,6 +24,7 @@ import { Citizens, buildStairs } from '../ink/citizens';
 import { Metro } from '../ink/metro';
 import { Dogs } from '../ink/dogs';
 import { Look, Who, buildPortrait } from '../ink/portrait';
+import { Hud, KINDS, type Kind, type State } from './hud';
 import { TEXT } from './text';
 
 /** «Tinta viva» moving: the real city, people and buses drawn in ink, with one decision from start to front page. */
@@ -145,8 +146,11 @@ function panels(cls: 'op' | 're', cara: HTMLCanvasElement, ...rest: HTMLElement[
 const hide = async () => { strip.classList.remove('ve'); insetTo = 0; await wait(380); };
 function tween(ms: number, f: (k: number) => void) { return new Promise<void>(done => { const t0 = performance.now(); const s = () => { const k = Math.min(1, (performance.now() - t0) / (calm.matches ? 1 : ms)); f(k); if (k < 1) requestAnimationFrame(s); else done(); }; s(); }); }
 const ease = (k: number) => (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-function month(name: string, n: number) { const m = $('mes'); m.innerHTML = `<b>${name}</b>, mes <i>${n}</i> de 12`; m.classList.remove('gira'); void m.offsetWidth; m.classList.add('gira'); }
-const pulse = (n: HTMLElement, text: string) => { n.textContent = text; n.classList.remove('sube'); void n.offsetWidth; n.classList.add('sube'); };
+// ---------- the bar: three versions to compare, one state ----------
+const START: State = { month: 3, cash: 14.2, people: 62, trains: 71, log: [1, 0] }, bar = new Hud($('hud'), START);
+bar.place = () => { tip.set(X7, .6, 2.2).project(rig.camera); return { x: (tip.x + 1) / 2 * innerWidth, y: (1 - tip.y) / 2 * innerHeight }; };
+function useBar(k: Kind, show = true) { bar.use(k, show); document.querySelectorAll<HTMLElement>('#barras button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b === k))); try { localStorage.setItem('barra', k); } catch { /* private window */ } }
+document.querySelectorAll<HTMLElement>('#barras button').forEach(b => (b.onclick = () => useBar(b.dataset.b as Kind)));
 const mark = (on: boolean) => { const m = focusMats.get('st' + ALAMEDA)!; m.userData.ink.value = on ? FLAG.focus : FLAG.solid; ink.hasFocus = on; tag.hidden = !on; };
 const say = (o: { h: string; p?: string }, cls = '') => el(`<div class="vi globo ${cls}"><h2>${o.h}</h2>${o.p ? `<p>${o.p}</p>` : ''}</div>`);
 
@@ -163,22 +167,22 @@ async function decide(c: Choice, card: HTMLElement) {
   setTimeout(() => shake(.55), 90); await wait(850); await hide();
   mark(false);
   if (c === 'reparar') {
-    pulse($('caja'), 'USD 13,8 M'); works.fix(); rig.flyTo(X7 + .35, 2.7, 1.75, 1300);
+    bar.change('cash', 13.8); works.fix(); rig.flyTo(X7 + .35, 2.7, 1.75, 1300);
     const a = show('tecnico', true, 2600); a.setAttribute('aria-label', TEXT.alt.crew);
     const w = say(TEXT.crew); w.append(el('<div class="barra"><i></i></div>')); panels('re', a, w);
-    const bar = w.querySelector('.barra i') as HTMLElement; let m = 3;
-    await until(() => { const t = works.t; bar.style.width = Math.min(1, t / Works.LONG) * 100 + '%'; const q = t < 5.6 ? 3 : t < 9 ? 4 : 5; if (q > m) { m = q; month(q === 4 ? 'Abril' : 'Mayo', q); } return t >= Works.LONG; });
+    const load = w.querySelector('.barra i') as HTMLElement; let m = 3;
+    await until(() => { const t = works.t; load.style.width = Math.min(1, t / Works.LONG) * 100 + '%'; const q = t < 5.6 ? 3 : t < 9 ? 4 : 5; if (q > m) { m = q; bar.next(true); } return t >= Works.LONG; });
     works.pace = 1; await hide();
     print[ALAMEDA].set(X7 + .2, .6, -1); rig.flyTo(X7, 1.6, 1.25, 2400);
     await wave(X7 + .2, .6, 6.4);
-    city.happy = .8; pulse($('gente'), 'Gente 66 %'); $('boca').setAttribute('d', 'M14 26c3 6 13 6 16 0');
+    city.happy = .8; bar.change('people', 66); await wait(900);
     const b = show('carmen', true, 2000); b.setAttribute('aria-label', TEXT.alt.happy);
     panels('re', b, say(TEXT.fixed, 'amarillo'), after());
   } else {
     works.post(); rig.flyTo(X7, 2.9, 1.85, 1200);
-    await wait(2600); for (const [n, i] of [['Abril', 4], ['Mayo', 5]] as const) { month(n, i); await wait(900); }
+    await wait(2600); for (let i = 0; i < 2; i++) { bar.next(false); await wait(1700); }
     await until(() => works.t > 5.8);
-    pulse($('gente'), 'Gente 58 %'); $('boca').setAttribute('d', 'M14 30c3-6 13-6 16 0'); city.happy = .4;
+    bar.change('people', 58); city.happy = .4; await wait(700);
     const b = show('carmen', false, 2000); b.setAttribute('aria-label', TEXT.alt.angry);
     panels('re', b, say(TEXT.posted, 'azul'), after());
   }
@@ -222,7 +226,7 @@ async function close() {
 }
 async function restart() {
   $('portada').hidden = true; document.body.classList.remove('cierra'); resetPrint(); city.happy = .62; works.reset();
-  $('caja').textContent = 'USD 14,2 M'; $('gente').textContent = 'Gente 62 %'; $('boca').setAttribute('d', 'M14 28h16'); month('Marzo', 3);
+  bar.reset(START);
   await night(false); rig.flyTo(stationX(6) + 1.7, .4, 1.12, 900); ask();
 }
 let nightOn = false, rainOn = false;
@@ -266,7 +270,7 @@ let chosen = false; $('calidad').onchange = () => { chosen = true; setQuality($<
 $('noche').onclick = () => { if (!busy && $('portada').hidden) night(!nightOn); };
 $('lluvia').onclick = () => rainy(!rainOn);
 $('copiar').onclick = async () => {
-  const f = (n: number) => n.toFixed(2).replace('.', ','), t = `Tinta viva: línea ${f(ink.settings.line)}, punto ${f(ink.settings.dot)}, sombra ${f(ink.settings.shade)}. ${report || 'Sin medir fluidez.'}`;
+  const f = (n: number) => n.toFixed(2).replace('.', ','), t = `Barra: ${bar.kind}. Tinta viva: línea ${f(ink.settings.line)}, punto ${f(ink.settings.dot)}, sombra ${f(ink.settings.shade)}. ${report || 'Sin medir fluidez.'}`;
   try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado'; } catch { $('ver').textContent = t; }
   setTimeout(() => ($('copiar').textContent = 'Copiar datos'), 1600);
 };
@@ -304,5 +308,7 @@ function loop(now: number) {
 let hold = new URLSearchParams(location.search).has('quieto');
 city.focusX = rig.target.x; for (let k = 0; k < 1100; k++) simulate(.05, NOWHERE);   // start with the street already moving
 if (!hold) requestAnimationFrame(loop);
-Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, rainy, face, photo, crowd, fleet, works, birds, bits, touch, scene, renderer, sun, setQuality, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
-setTimeout(() => { $('carga').classList.add('fuera'); if (!hold) setTimeout(ask, 900); }, 350);
+Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, rainy, face, photo, crowd, fleet, works, birds, bits, touch, scene, renderer, sun, setQuality, bar, useBar, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
+let saved: string | null = null; try { saved = localStorage.getItem('barra'); } catch { /* private window */ }
+useBar(KINDS.includes(saved as Kind) ? saved as Kind : 'linea', false);
+setTimeout(() => { $('carga').classList.add('fuera'); if (!hold) useBar(bar.kind); if (!hold) setTimeout(ask, 900); }, 350);
