@@ -24,7 +24,7 @@ import { Citizens, buildStairs } from '../ink/citizens';
 import { Metro } from '../ink/metro';
 import { Dogs } from '../ink/dogs';
 import { Look, Who, buildPortrait } from '../ink/portrait';
-import { Hud, KINDS, type Kind, type State } from './hud';
+import { Hud, type State } from './hud';
 import { TEXT } from './text';
 
 /** «Tinta viva» moving: the real city, people and buses drawn in ink, with one decision from start to front page. */
@@ -94,7 +94,7 @@ function setQuality(q: Quality) {
 }
 function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); ink.setSize(innerWidth, innerHeight, ratio); rig.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize);
-rig.target.set(stationX(6) + 1.7, 0, .4); rig.zoom = 1.12; setQuality('alta');
+rig.target.set(stationX(6) + 1.7, 0, .4); rig.zoom = 1; setQuality('alta');
 
 /** Ground covered by a camera, with room for what sticks out of the frame. */
 const corner = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -139,27 +139,29 @@ const strip = $('tira'), tag = $('aviso');
 const el = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 let insetTo = 0;
-function panels(cls: 'op' | 're', cara: HTMLCanvasElement, ...rest: HTMLElement[]) {
-  const f = el('<div class="vi cara"></div>'); cara.setAttribute('role', 'img'); f.append(cara);
-  strip.className = cls; strip.replaceChildren(f, ...rest); requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.add('ve'))); insetTo = 1;
+/** The strip at the bottom. It can be put away to look at the city: a tab with who is waiting stays in its place. */
+const call = $('llama'); let calling = '';
+function fold(on: boolean) { strip.classList.toggle('ve', !on); insetTo = on ? 0 : 1; call.hidden = !on; if (on) call.querySelector('span')!.textContent = calling; }
+call.onclick = () => fold(false);
+function panels(cls: 'op' | 're' | 'obra', wait: string, cara: HTMLCanvasElement, ...rest: HTMLElement[]) {
+  const f = el('<div class="vi cara"></div>'), h = el(`<button class="esconder" aria-label="${TEXT.fold}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8 8 8-8" fill="none" stroke="currentColor" stroke-width="4"/></svg></button>`); cara.setAttribute('role', 'img'); f.append(cara); h.onclick = () => fold(true); calling = wait;
+  strip.className = cls; rest[0].append(h); strip.replaceChildren(f, ...rest); call.hidden = true; requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.add('ve'))); insetTo = 1;
 }
-const hide = async () => { strip.classList.remove('ve'); insetTo = 0; await wait(380); };
+const hide = async () => { strip.classList.remove('ve'); call.hidden = true; insetTo = 0; await wait(380); };
 function tween(ms: number, f: (k: number) => void) { return new Promise<void>(done => { const t0 = performance.now(); const s = () => { const k = Math.min(1, (performance.now() - t0) / (calm.matches ? 1 : ms)); f(k); if (k < 1) requestAnimationFrame(s); else done(); }; s(); }); }
 const ease = (k: number) => (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-// ---------- the bar: three versions to compare, one state ----------
-const START: State = { month: 3, cash: 14.2, people: 62, trains: 71, log: [1, 0] }, bar = new Hud($('hud'), START);
+// ---------- the station board ----------
+const START: State = { month: 3, cash: 14.2, people: 62, trains: 71, log: [1, 0], last: TEXT.last }, bar = new Hud($('hud'), START);
 bar.place = () => { tip.set(X7, .6, 2.2).project(rig.camera); return { x: (tip.x + 1) / 2 * innerWidth, y: (1 - tip.y) / 2 * innerHeight }; };
-function useBar(k: Kind, show = true) { bar.use(k, show); document.querySelectorAll<HTMLElement>('#barras button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b === k))); try { localStorage.setItem('barra', k); } catch { /* private window */ } }
-document.querySelectorAll<HTMLElement>('#barras button').forEach(b => (b.onclick = () => useBar(b.dataset.b as Kind)));
 const mark = (on: boolean) => { const m = focusMats.get('st' + ALAMEDA)!; m.userData.ink.value = on ? FLAG.focus : FLAG.solid; ink.hasFocus = on; tag.hidden = !on; };
-const say = (o: { h: string; p?: string }, cls = '') => el(`<div class="vi globo ${cls}"><h2>${o.h}</h2>${o.p ? `<p>${o.p}</p>` : ''}</div>`);
+const say = (o: { h: string; p?: string }, cls = '') => el(`<div class="vi globo ${cls}"><div class="dice"><h2>${o.h}</h2>${o.p ? `<p>${o.p}</p>` : ''}</div></div>`);
 
 function ask() {
-  choice = null; mark(true);
+  choice = null; mark(true); rig.flyTo(stationX(6) + 2.3, .6, 1.34, 2200);      // from the whole centre to the place that needs you
   const a = show('carmen', false, 2600); a.setAttribute('aria-label', TEXT.alt.worried);
   const o = el('<div class="opciones"></div>');
   for (const c of ['reparar', 'letrero'] as const) { const b = el(`<button class="opcion"><span><b>${TEXT.options[c].h}</b><i>${TEXT.options[c].p}</i></span><em>${TEXT.sign}</em></button>`) as HTMLButtonElement; b.onclick = () => decide(c, b); o.append(b); }
-  panels('op', a, say(TEXT.ask), o);
+  panels('op', TEXT.wait.ask, a, say(TEXT.ask), o);
 }
 async function decide(c: Choice, card: HTMLElement) {
   if (busy) return; busy = true; choice = c;
@@ -167,24 +169,24 @@ async function decide(c: Choice, card: HTMLElement) {
   setTimeout(() => shake(.55), 90); await wait(850); await hide();
   mark(false);
   if (c === 'reparar') {
-    bar.change('cash', 13.8); works.fix(); rig.flyTo(X7 + .35, 2.7, 1.75, 1300);
+    bar.change('cash', 13.8, TEXT.why.cash); works.fix(); rig.flyTo(X7 + .35, 2.7, 1.75, 1300);
     const a = show('tecnico', true, 2600); a.setAttribute('aria-label', TEXT.alt.crew);
-    const w = say(TEXT.crew); w.append(el('<div class="barra"><i></i></div>')); panels('re', a, w);
+    const w = say(TEXT.crew); w.firstElementChild!.append(el('<div class="barra"><i></i></div>')); panels('obra', TEXT.wait.crew, a, w);
     const load = w.querySelector('.barra i') as HTMLElement; let m = 3;
     await until(() => { const t = works.t; load.style.width = Math.min(1, t / Works.LONG) * 100 + '%'; const q = t < 5.6 ? 3 : t < 9 ? 4 : 5; if (q > m) { m = q; bar.next(true); } return t >= Works.LONG; });
     works.pace = 1; await hide();
     print[ALAMEDA].set(X7 + .2, .6, -1); rig.flyTo(X7, 1.6, 1.25, 2400);
     await wave(X7 + .2, .6, 6.4);
-    city.happy = .8; bar.change('people', 66); await wait(900);
+    city.happy = .8; bar.change('people', 66, TEXT.why.fixed); await wait(1500);
     const b = show('carmen', true, 2000); b.setAttribute('aria-label', TEXT.alt.happy);
-    panels('re', b, say(TEXT.fixed, 'amarillo'), after());
+    panels('re', TEXT.wait.end, b, after(say(TEXT.fixed, 'amarillo')));
   } else {
     works.post(); rig.flyTo(X7, 2.9, 1.85, 1200);
-    await wait(2600); for (let i = 0; i < 2; i++) { bar.next(false); await wait(1700); }
+    await wait(2600); for (let i = 0; i < 2; i++) { bar.next(false); await wait(1900); }
     await until(() => works.t > 5.8);
-    bar.change('people', 58); city.happy = .4; await wait(700);
+    bar.change('people', 58, TEXT.why.posted); city.happy = .4; await wait(1200);
     const b = show('carmen', false, 2000); b.setAttribute('aria-label', TEXT.alt.angry);
-    panels('re', b, say(TEXT.posted, 'azul'), after());
+    panels('re', TEXT.wait.end, b, after(say(TEXT.posted, 'azul')));
   }
   busy = false;
 }
@@ -200,9 +202,8 @@ async function wave(x: number, z: number, r: number) {
   void t0; tween(2200, k => { W.z = r - .7 + k * 5; W.w = calm.matches ? 0 : 1 - k; });
 }
 const until = (f: () => boolean) => new Promise<void>(done => { const s = () => (f() ? done() : void setTimeout(s, 40)); s(); });
-function after() {
-  const n = el(`<div class="vi"><button class="rojo grande">${TEXT.close}</button></div>`);
-  n.querySelector('button')!.onclick = () => close(); return n;
+function after(n: HTMLElement) {
+  const b = el(`<button class="rojo grande">${TEXT.close}</button>`); b.onclick = () => close(); n.append(b); return n;
 }
 /** The photo on the front page is taken in the city as you left it. */
 function photo() {
@@ -213,7 +214,7 @@ function photo() {
 }
 async function close() {
   if (busy) return; busy = true;
-  const pic = photo(), T = TEXT.paper[choice!];
+  const pic = photo(), T = TEXT.paper[choice!]; bar.hide();
   await hide(); mark(false);
   rig.flyTo(stationX(6) + 1, -.6, .95, 1500);
   await night(true);
@@ -227,12 +228,12 @@ async function close() {
 async function restart() {
   $('portada').hidden = true; document.body.classList.remove('cierra'); resetPrint(); city.happy = .62; works.reset();
   bar.reset(START);
-  await night(false); rig.flyTo(stationX(6) + 1.7, .4, 1.12, 900); ask();
+  await night(false); ask();
 }
 let nightOn = false, rainOn = false;
 async function night(on: boolean) { if (nightOn === on) return; nightOn = on; $('noche').setAttribute('aria-pressed', String(on)); const a = ink.night; await tween(1400, k => { ink.night = a + ((on ? 1 : 0) - a) * ease(k); }); }
 async function rainy(on: boolean) { rainOn = on; $('lluvia').setAttribute('aria-pressed', String(on)); const a = ink.rain; await tween(1800, k => { ink.rain = a + ((on ? 1 : 0) - a) * k; }); }
-tag.onclick = () => { if (!busy) rig.flyTo(X7, 2.2, 1.6, 800); };
+tag.onclick = () => { if (!busy) fold(false); if (!busy) rig.flyTo(X7, 2.2, 1.6, 800); };
 
 // ---------- the city answers when you touch it ----------
 const ray = new THREE.Raycaster(), at = new THREE.Vector3();
@@ -262,7 +263,7 @@ function measure(now: number, dt: number) {
   const s = [...b.dts].sort((p, q) => p - q), avg = 1000 / (s.reduce((p, q) => p + q, 0) / s.length), low = 1000 / s[Math.floor(s.length * .95)];
   report = `Promedio ${avg.toFixed(0)} cuadros por segundo, en los peores momentos ${low.toFixed(0)}. Calidad ${quality}. ${innerWidth}×${innerHeight} a ${ratio}x. ${gpu}`;
   $('ver').textContent = TEXT.verdict(avg, low);
-  rig.flyTo(stationX(6) + 1.7, .4, 1.12, 700);
+  rig.flyTo(stationX(6) + 2.3, .6, 1.34, 700);
 }
 const slider = (id: string, k: 'line' | 'dot' | 'shade') => { const i = $<HTMLInputElement>(id); i.value = String(INK_DEFAULT[k]); i.oninput = () => { ink.settings[k] = +i.value; }; };
 slider('sLinea', 'line'); slider('sPunto', 'dot'); slider('sSombra', 'shade');
@@ -270,7 +271,7 @@ let chosen = false; $('calidad').onchange = () => { chosen = true; setQuality($<
 $('noche').onclick = () => { if (!busy && $('portada').hidden) night(!nightOn); };
 $('lluvia').onclick = () => rainy(!rainOn);
 $('copiar').onclick = async () => {
-  const f = (n: number) => n.toFixed(2).replace('.', ','), t = `Barra: ${bar.kind}. Tinta viva: línea ${f(ink.settings.line)}, punto ${f(ink.settings.dot)}, sombra ${f(ink.settings.shade)}. ${report || 'Sin medir fluidez.'}`;
+  const f = (n: number) => n.toFixed(2).replace('.', ','), t = `Tinta viva: línea ${f(ink.settings.line)}, punto ${f(ink.settings.dot)}, sombra ${f(ink.settings.shade)}. ${report || 'Sin medir fluidez.'}`;
   try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado'; } catch { $('ver').textContent = t; }
   setTimeout(() => ($('copiar').textContent = 'Copiar datos'), 1600);
 };
@@ -308,7 +309,5 @@ function loop(now: number) {
 let hold = new URLSearchParams(location.search).has('quieto');
 city.focusX = rig.target.x; for (let k = 0; k < 1100; k++) simulate(.05, NOWHERE);   // start with the street already moving
 if (!hold) requestAnimationFrame(loop);
-Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, rainy, face, photo, crowd, fleet, works, birds, bits, touch, scene, renderer, sun, setQuality, bar, useBar, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
-let saved: string | null = null; try { saved = localStorage.getItem('barra'); } catch { /* private window */ }
-useBar(KINDS.includes(saved as Kind) ? saved as Kind : 'linea', false);
-setTimeout(() => { $('carga').classList.add('fuera'); if (!hold) useBar(bar.kind); if (!hold) setTimeout(ask, 900); }, 350);
+Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, rainy, face, photo, crowd, fleet, works, birds, bits, touch, scene, renderer, sun, setQuality, bar, fold, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
+setTimeout(() => { $('carga').classList.add('fuera'); if (!hold) { bar.enter(); setTimeout(ask, 1500); } }, 350);

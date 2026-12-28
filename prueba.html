@@ -10,12 +10,13 @@
   <header id="hud"></header>
   <button id="aviso"><span>Te toca: La Alameda</span><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M4 1l16 30L36 1" fill="#C92F1E" stroke="#131B3D" stroke-width="4" stroke-linejoin="round"/></svg></button>
   <section id="tira" aria-live="polite"></section>
+  <button id="llama" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l8-8 8 8" fill="none" stroke="currentColor" stroke-width="4"/></svg></button>
   <section id="portada" hidden></section>
 
   <aside id="panel">
-    <div id="barras" role="group" aria-label="Versión de la barra superior"><button data-b="linea">Línea</button><button data-b="tablero">Tablero</button><button data-b="objetos">Objetos</button></div>
-    <button id="abrir" aria-expanded="false" aria-controls="cuerpo"><span>Medir y ajustar</span><b id="fps"></b></button>
+    <button id="abrir" aria-expanded="false" aria-controls="cuerpo" aria-label="Medir y ajustar" title="Medir y ajustar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20M2 12h20M2 18h20" stroke="currentColor" stroke-width="3"/><g fill="#FFFDF6" stroke="currentColor" stroke-width="3"><circle cx="15" cy="6" r="2.6"/><circle cx="7" cy="12" r="2.6"/><circle cx="17" cy="18" r="2.6"/></g></svg></button>
     <div id="cuerpo" hidden>
+      <b id="fps"></b>
       <button id="medir" class="rojo">Medir fluidez</button>
       <p id="ver" aria-live="polite">La cámara recorre la línea durante 10 segundos.</p>
       <label class="fila">Calidad<select id="calidad"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
