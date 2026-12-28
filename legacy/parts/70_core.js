@@ -36,7 +36,7 @@ function startTut(){const T=TUTS[G.ep.id];if(T&&!PROG.tut[G.ep.id]){G.tut={i:0,l
 function goalState(g){const s=G.s,cur=g.st(s);if(cur==='ok')return['Cumplido','#3DBE8B','check'];if(cur==='bad')return['Fallado','#E5484D','x'];if(cur==='pend')return['Pendiente','#F2A93B','clock'];const pe=projEnd();return g.end(pe)?['En camino','#3DBE8B','check']:['En riesgo','#F2A93B','alert']}
 function missions(){const s=G.s,e=G.ep,b=e.bld,M=[],pe=projEnd();
  if(b.includes('bodega')&&!s.compra&&!s.emerg&&s.rep<50)M.push(['red','Comprar repuestos','Quedan pocos y un pedido tarda de 4 a 8 meses','bodega']);
- if(s.mant==='r')M.push(['amb','El mantenimiento está recortado','Los trenes lo sentirán en 3 meses','taller']);
+ if(s.mant==='r')M.push(['amb','El mantenimiento está recortado',SIMPLE?'Los trenes lo sentirán el próximo mes':'Los trenes lo sentirán en 3 meses','taller']);
  if(s.salud<70&&s.mant!=='f')M.push(['red','Los trenes están cansados','Sube el mantenimiento en el taller','taller']);
  if(b.includes('municipio')&&pe.caja<0)M.push([s.caja<1?'red':'amb','Las cuentas no cierran',`Al ritmo actual terminarás con ${money(pe.caja)}`,'fin']);
  const br=s.eq.map((x,i)=>x?null:i).filter(x=>x!=null);if(b.includes('st')&&br.length)M.push(['amb','Escaleras dañadas en '+STN[br[0]],'Repararlas cuesta USD 0,15 M','st'+br[0]]);

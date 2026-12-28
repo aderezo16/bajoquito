@@ -39,7 +39,7 @@ const EPS_SIMPLE=[
          {t:'Buses conectados en 48 o más',st:s=>'live',end:s=>s.integ>=48,sub:s=>'Ahora: '+Math.round(s.integ),prog:s=>cl((s.integ-30)/18,0,1)},
          {t:'Cerrar con caja positiva',st:s=>'live',end:s=>s.caja>=0,sub:s=>'Ahora: '+money(s.caja),prog:s=>cl(1+s.caja/5,0,1)}]},
  {id:4,name:'Año de elecciones',months:4,blurb:'Los concejales están en campaña y nadie quiere firmar nada feo a tu lado.',lessons:['tarifa','mant','compra','buses','pol'],bld:['taller','bodega','municipio','concejo','medios','terminal','st'],newB:[],acts:null,init:{pre:true,preAll:true,stOn:true,caja:3,apr:44,sat:68,eq:[1,1,0,1,1,1,1,0,1,1,1,1,1,1,1],eqSince:[0,0,1,0,0,0,0,1,0,0,0,0,0,0,0]},need:4,script:{},
-  letter:'Se vienen elecciones y en Solanda y San Francisco la gente sigue subiendo a pie. Los concejales ya están en campaña, así que no espere favores. En cuatro meses queremos las escaleras andando, trenes sin fallas graves y una caja que no dé sustos.',
+  letter:'Se vienen elecciones y en Solanda y La Alameda la gente sigue subiendo a pie. Los concejales ya están en campaña, así que no espere favores. En cuatro meses queremos las escaleras andando, trenes sin fallas graves y una caja que no dé sustos.',
   goals:[{t:'Felicidad de 62 o más',st:s=>'live',end:s=>fel(s)>=62,sub:s=>'Ahora: '+fel(s),prog:s=>cl(fel(s)/62,0,1)},
          {t:'Ninguna falla grave',st:s=>s.graves?'bad':'live',end:s=>s.graves===0,sub:s=>s.graves+' fallas graves',prog:s=>s.graves?0:1},
          {t:'Cerrar con caja positiva',st:s=>'live',end:s=>s.caja>=0,sub:s=>'Ahora: '+money(s.caja),prog:s=>cl(1+s.caja/5,0,1)}]}

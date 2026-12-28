@@ -34,7 +34,7 @@ const DIL=[
    ['Retirarlo y revisarlo','wrench',[['wrench','+4 estado técnico',1],['users','−2% pasajeros este mes',0]],s=>{s.pax*=.98;s.salud+=4}],
    ['Mantenerlo operando','train',[['users','Sin pérdida de pasajeros',1],['alert','Más riesgo de falla este mes',0]],s=>{s.riskBonus+=.12}]]},
  {id:'ahorro',tt:'El Municipio pide ahorrar',p:'gaby',eps:[1,2,4],t:'El Municipio pide que ahorremos. La única cuenta que da es bajar el mantenimiento a la mitad. Este mes no lo nota nadie. El que sigue, no le prometo nada.',o:[
-   ['Recortar el mantenimiento','coin',[['coin','Ahorras USD 0,6 M al mes',1],['wrench','En 3 meses los trenes se resienten',0]],s=>{s.mant='r';s.cap+=3}],
+   ['Recortar el mantenimiento','coin',[['coin','Ahorras USD 0,6 M al mes',1],['wrench',SIMPLE?'El próximo mes los trenes se resienten':'En 3 meses los trenes se resienten',0]],s=>{s.mant='r';s.cap+=3}],
    ['Mantener el gasto','wrench',[['wrench','Los trenes siguen en forma',1],['landmark','−4 capital político',0]],s=>{s.cap-=4}]]},
  {id:'salarios',tt:'Los técnicos piden aumento',p:'rosa',eps:[1,2,3,4],t:'Se me fueron dos técnicos a una fábrica que les paga más. Los que quedan piden un aumento, y son los que se saben los trenes de memoria.',o:[
    ['Aprobar el aumento','users',[['wrench','+2 estado técnico',1],['coin','+USD 0,1 M al mes en salarios',0]],s=>{s.fx.sal+=.1;s.salud+=2}],
