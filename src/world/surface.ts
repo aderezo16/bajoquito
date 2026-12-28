@@ -155,7 +155,11 @@ export function buildSurface() {
       g.cyl(x0 + w / 2, 0, (R1.z0 + R1.z1) / 2, 0.12, 1.1, 0xe6e0d2, 8);
       g.sphere(x0 + w / 2, 1.18, (R1.z0 + R1.z1) / 2, 0.11, 0xffc857, 8);
       for (const [tx, tz] of [[0.9, 0.9], [w - 0.9, 0.9], [0.9, R1.z1 - R1.z0 - 0.9], [w - 0.9, R1.z1 - R1.z0 - 0.9]]) tree(g, r, x0 + tx, R1.z0 + tz, 0.85);
-      for (let k = 0; k < 4; k++) g.box(x0 + 1.2 + k * 0.9, 0, R1.z1 - 0.5, 0.45, 0.12, 0.14, 0x6b4a2e);
+      for (let k = 0; k < 4; k++) {                                        // a plank on two feet: the legs of whoever sits hang in front of it
+        const bx = x0 + 1.2 + k * 0.9, bz = R1.z1 - 0.5;
+        g.box(bx, 0.058, bz, 0.45, 0.028, 0.12, 0x6b4a2e); g.box(bx, 0.086, bz - 0.012, 0.45, 0.075, 0.022, 0x6b4a2e);
+        for (const f of [0.05, 0.36]) g.box(bx + f, 0, bz + 0.025, 0.04, 0.058, 0.07, 0x6b4a2e);
+      }
     } else if (z === 'centro') {
       // at Alameda the back row belongs to the Concejo (built as an interactive place below)
       if (i !== 7) colonialBlock(g, r, x0, R1.z0, w, R1.z1 - R1.z0, 0.75, 0.22);
@@ -174,6 +178,7 @@ export function buildSurface() {
     lamp(g, x0 + 0.3, SIDEWALK.front + 0.6);
     lamp(g, x1 - 0.3, SIDEWALK.back + 0.35);
   }
+  root.userData.doors = g.marks.filter(m => m.kind === 'puerta' || m.kind === 'porton').map(m => ({ x: (m.box.min.x + m.box.max.x) / 2, z: m.box.max.z }));
   const decor = g.build(MAT.solid, MAT.glow, 'decor');
   root.add(decor);
 

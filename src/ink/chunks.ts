@@ -17,14 +17,24 @@ export function bakeTextures(root: THREE.Object3D, o: BakeOptions) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ny = q.getY(i);
       out[i] = glow ? (H.h > .5 && H.h < .7 ? (y < .2 && x > o.plaza.x0 && x < o.plaza.x1 && z > o.plaza.z0 && z < o.plaza.z1 ? TEX.water : TEX.pane) : TEX.none) : pick(hex, x, y, z, ny, o);
     }
+    if (!g.index && !glow) flatten(p as THREE.BufferAttribute, q as THREE.BufferAttribute, out);
     if (!g.index) for (let i = 0; i + 2 < p.count; i += 3) { const t = out[i] === out[i + 1] ? out[i] : out[i + 2]; out[i] = out[i + 1] = out[i + 2] = t; }   // one stuff per triangle
     g.setAttribute('aTex', new THREE.BufferAttribute(out, 1));
   });
+}
+/** Lintels, sills and frames stand out a finger's width: their thin sides face like the wall, or they would print a comb of loose marks. */
+function flatten(p: THREE.BufferAttribute, q: THREE.BufferAttribute, t: Float32Array) {
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    const x = Math.abs(q.getX(i)), y = q.getY(i), z = Math.abs(q.getZ(i)); if (z > .5 || p.getY(i) < .1 || t[i] === TEX.leaves || t[i] === TEX.tile) continue;
+    const e = (g: 'getX' | 'getY' | 'getZ') => Math.max(p[g](i), p[g](i + 1), p[g](i + 2)) - Math.min(p[g](i), p[g](i + 1), p[g](i + 2)), dz = e('getZ'), dx = e('getX'), dy = e('getY');
+    if (Math.abs(y) > .8 && dz < .045 && dx < .5) for (let k = 0; k < 3; k++) q.setXYZ(i + k, 0, 0, 1); else if (x > .8 && dz < .045 && dy < .6) for (let k = 0; k < 3; k++) q.setXYZ(i + k, 0, 0, 1); else if (Math.abs(y) > .8 && dx < .045 && dz < .5) for (let k = 0; k < 3; k++) q.setXYZ(i + k, 1, 0, 0);
+  }
 }
 function pick(hex: string, x: number, y: number, z: number, ny: number, o: BakeOptions): number {
   const green = H.h > .2 && H.h < .45 && H.s > .15, flat = ny > .95;
   if (green) return flat && y < .05 ? TEX.grass : TEX.leaves;
   if (flat && y < .035) {
+    if (Math.abs(z) < 1.32 && hex !== 'F6F0E2') return TEX.none;                                  // the avenue and its paint stay clean
     if (hex === 'FBF7EC') return x > o.plaza.x0 && x < o.plaza.x1 && z > o.plaza.z0 && z < o.plaza.z1 ? TEX.plaza : TEX.slab;
     if (hex === 'DAD2C0' || hex === 'E4DCCB') return TEX.asphalt;
     return hex === 'F6F0E2' ? TEX.dirt : TEX.none;

@@ -9,7 +9,6 @@ import { Geo } from '../engine/geo';
 import { updateSignals } from '../engine/traffic';
 import { R1, SLICE_X0, SLICE_X1, SPACING, stationX, streetX } from '../world/config';
 import { KEEP_CLEAR, MAT, buildSurface } from '../world/surface';
-import { LIFE, SurfaceLife } from '../world/life';
 import { recolor, useInks } from '../ink/palette';
 import { FLAG, HOLE_DEPTH, PEN, PRINT, inkify, inkifyTree } from '../ink/material';
 import { INK_DEFAULT, InkPipeline } from '../ink/pipeline';
@@ -21,6 +20,9 @@ import { People } from '../ink/people';
 import { Fleet } from '../ink/fleet';
 import { Bits, Cloth, Fountain, Pigeons, Volley } from '../ink/toys';
 import { Works } from '../ink/works';
+import { Citizens, buildStairs } from '../ink/citizens';
+import { Metro } from '../ink/metro';
+import { Dogs } from '../ink/dogs';
 import { Look, Who, buildPortrait } from '../ink/portrait';
 import { TEXT } from './text';
 
@@ -30,8 +32,8 @@ const ALAMEDA = 7, X7 = stationX(ALAMEDA);
 
 // ---------- the city ----------
 useInks();
-Geo.lowDetail = true;
-KEEP_CLEAR.push([X7 - 1.9, 3.4, X7 + 2.2, 5.5], [streetX(8) + .55, 3.7, streetX(8) + 2.75, 7.3]);
+Geo.lowDetail = Geo.crisp = true;
+KEEP_CLEAR.push([X7 - 1.9, 3.4, X7 + 2.4, 6.0], [streetX(8) + .55, 3.7, streetX(8) + 2.75, 7.3]);
 const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('scene'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.localClippingEnabled = true; renderer.autoClear = false;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -48,24 +50,27 @@ const plaza = { x0: streetX(6) + .3, x1: streetX(7) - .3, z0: R1.z0, z1: R1.z1 }
 const lot = (i: number) => new THREE.Box3(new THREE.Vector3(streetX(i), 0, R1.z0), new THREE.Vector3(streetX(i + 1), 9, R1.z1));
 bakeTextures(sup.root, { plaza, stone: [lot(5), lot(7)] }); bakeTextures(hills, { plaza, stone: [] });
 chunk(sup.decor, SPACING * 2, SLICE_X0);
-const front = buildFront(), municipio = sup.places.find(p => p.id === 'municipio')!, roof = tileRoof(municipio);
-scene.add(sup.root, hills, front, roof);
+const front = buildFront(), stairs = buildStairs(); PEN.uLine.value.set(SLICE_X0, SLICE_X1); for (const o of [sup.root, front]) { o.scale.y = 1.2; o.updateMatrixWorld(true); }     // doors taller than the people who use them
+const municipio = sup.places.find(p => p.id === 'municipio')!, roof = tileRoof(municipio);
+scene.add(sup.root, hills, front, roof, stairs);
 sup.root.traverse(o => { if ((o as THREE.Mesh).isMesh && o.castShadow) (o as THREE.Mesh).customDepthMaterial = HOLE_DEPTH; });
 
 // ---------- everything that moves ----------
+Geo.crisp = false;
 const bits = new Bits(), crowd = new People(360), taken = new Set<number>();
 crowd.solids.push([PX, PZ, .74]); for (const s of [[.9, .9], [-.9, .9], [.9, -.9], [-.9, -.9]]) crowd.solids.push([s[0] > 0 ? plaza.x0 + .12 + s[0] : plaza.x1 - .12 + s[0], s[1] > 0 ? R1.z0 + s[1] : R1.z1 + s[1], .1]);
 for (let i = 0; i <= 15; i++) crowd.solids.push([streetX(i) - .42, -1.45, .05], [streetX(i) + .42, 1.45, .05]);
-crowd.solids.push([X7 - .18, 3.03, .62], [X7 - .7, 3.03, .42], [X7 + .3, 3.03, .42]);
+for (let i = 0; i <= 14; i++) { const a = streetX(i) + .42, b = streetX(i + 1) - .42; crowd.solids.push([a + .3, 2.95, .05], [b - .3, -1.55, .05], [stationX(i) + 1.04, 2.57, .14]); if (i !== 6) crowd.solids.push([a + .6, -2.15, .07], [b - .6, -2.15, .07]); for (const x of [-.64, .6]) for (const z of [1.72, 2.6]) crowd.solids.push([stationX(i) + x, z, .05]); }
 const fleet = new Fleet(sup.crossings, x => taken.has(Math.round(x * 10)));
-const life = new SurfaceLife(crowd, sup.crossings, clock);
-LIFE.happy = .62; LIFE.people = 115; LIFE.spread = .55;
+const city = new Citizens(crowd, sup.crossings, sup.root.userData.doors, clock, x => fleet.clear(x)), metro = new Metro(); metro.onArrive = i => city.train(i);
 const flagBox = new THREE.Box3().setFromObject(roof), flag = new Cloth((flagBox.min.x + flagBox.max.x) / 2, flagBox.max.y + 1.15, (flagBox.min.z + flagBox.max.z) / 2);
 const birds = new Pigeons(plaza, PX, PZ, 32), fountain = new Fountain(PX, PZ), volley = new Volley(crowd, streetX(8) + 1.62, 5.5);
+city.square(plaza, PX, PZ, birds);
+const dogs = new Dogs([[plaza.x0 + .3, plaza.x1 - .3, R1.z1 - .4, R1.z1 + .2], [stationX(5) - 2, stationX(5) + 2, -2.2, -1.8], [X7 - 2.2, X7 + 1.8, 5.2, 6.1], [streetX(9) - 2, streetX(9) - .6, 3.8, 6], [stationX(5) - 2, stationX(6) + 2, 6.4, 6.9], [stationX(9) - 2, stationX(9) + 2, 2.7, 3.2], [stationX(3) - 2, stationX(3) + 2, 2.7, 3.2]], birds);
 let shakeK = 0; const shake = (k: number) => { if (!calm.matches) shakeK = Math.min(1.4, shakeK + k); };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const works = new Works(X7, { people: crowd, fleet, bits, shake });
-scene.add(crowd.group, fleet.group, bits.group, flag.group, birds.mesh, fountain.mesh, volley.group, works.group);
+scene.add(crowd.group, fleet.group, bits.group, flag.group, birds.mesh, fountain.mesh, volley.group, works.group, city.group, metro.mesh, dogs.mesh);
 
 // printed neighbourhoods: what you inherit has colour, the rest is one blue ink
 PRINT.uGrid.value.set(stationX(0), SPACING);
@@ -80,15 +85,15 @@ const rig = new CameraRig(renderer.domElement, { x0: SLICE_X0 + 3, x1: SLICE_X1 
 rig.zmin = .6; rig.frustum = 16;
 const ink = new InkPipeline(renderer), snap = new InkPipeline(renderer);
 type Quality = 'alta' | 'media' | 'baja';
-const QUALITY: Record<Quality, { ratio: number; shadow: number; people: number; occl: boolean; detail: number }> = { alta: { ratio: 2, shadow: 3072, people: 115, occl: true, detail: 1 }, media: { ratio: 1.5, shadow: 2048, people: 100, occl: true, detail: 1 }, baja: { ratio: 1, shadow: 1024, people: 60, occl: false, detail: 0 } };
+const QUALITY: Record<Quality, { ratio: number; shadow: number; people: number; occl: boolean; detail: number }> = { alta: { ratio: 2, shadow: 3072, people: 170, occl: true, detail: 1 }, media: { ratio: 1.5, shadow: 2048, people: 140, occl: true, detail: 1 }, baja: { ratio: 1, shadow: 1024, people: 85, occl: false, detail: 0 } };
 let quality: Quality = 'alta', ratio = 1;
 function setQuality(q: Quality) {
   quality = q; const c = QUALITY[q]; ratio = q === 'baja' ? 1 : devicePixelRatio < 1.5 ? 1.5 : Math.min(devicePixelRatio, c.ratio);
-  sun.shadow.mapSize.set(c.shadow, c.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; LIFE.people = c.people; ink.occlusion = c.occl; ink.detail = c.detail; $<HTMLSelectElement>('calidad').value = q; resize();
+  sun.shadow.mapSize.set(c.shadow, c.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; city.people = c.people; ink.occlusion = c.occl; ink.detail = c.detail; $<HTMLSelectElement>('calidad').value = q; resize();
 }
 function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); ink.setSize(innerWidth, innerHeight, ratio); rig.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize);
-rig.target.set(stationX(6) + 1.7, 0, .4); rig.zoom = 1; setQuality('alta');
+rig.target.set(stationX(6) + 1.7, 0, .4); rig.zoom = 1.12; setQuality('alta');
 
 /** Ground covered by a camera, with room for what sticks out of the frame. */
 const corner = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -165,19 +170,30 @@ async function decide(c: Choice, card: HTMLElement) {
     await until(() => { const t = works.t; bar.style.width = Math.min(1, t / Works.LONG) * 100 + '%'; const q = t < 5.6 ? 3 : t < 9 ? 4 : 5; if (q > m) { m = q; month(q === 4 ? 'Abril' : 'Mayo', q); } return t >= Works.LONG; });
     works.pace = 1; await hide();
     print[ALAMEDA].set(X7 + .2, .6, -1); rig.flyTo(X7, 1.6, 1.25, 2400);
-    await tween(2400, k => { print[ALAMEDA].z = -1 + ease(k) * 6.4; });
-    LIFE.happy = .8; pulse($('gente'), 'Gente 66 %'); $('boca').setAttribute('d', 'M14 26c3 6 13 6 16 0');
+    await wave(X7 + .2, .6, 6.4);
+    city.happy = .8; pulse($('gente'), 'Gente 66 %'); $('boca').setAttribute('d', 'M14 26c3 6 13 6 16 0');
     const b = show('carmen', true, 2000); b.setAttribute('aria-label', TEXT.alt.happy);
     panels('re', b, say(TEXT.fixed, 'amarillo'), after());
   } else {
     works.post(); rig.flyTo(X7, 2.9, 1.85, 1200);
     await wait(2600); for (const [n, i] of [['Abril', 4], ['Mayo', 5]] as const) { month(n, i); await wait(900); }
     await until(() => works.t > 5.8);
-    pulse($('gente'), 'Gente 58 %'); $('boca').setAttribute('d', 'M14 30c3-6 13-6 16 0'); LIFE.happy = .4;
+    pulse($('gente'), 'Gente 58 %'); $('boca').setAttribute('d', 'M14 30c3-6 13-6 16 0'); city.happy = .4;
     const b = show('carmen', false, 2000); b.setAttribute('aria-label', TEXT.alt.angry);
     panels('re', b, say(TEXT.posted, 'azul'), after());
   }
   busy = false;
+}
+/** The neighbourhood gets its colour: a wave of ink that makes the houses hop, throws paper in the air and wakes everybody up. */
+async function wave(x: number, z: number, r: number) {
+  const W = PEN.uWave.value, done = new Set<unknown>(), t0 = clock.t; let last = 0; works.stage.shake(.8);
+  await tween(3000, k => {
+    const R = -1 + ease(k) * r; print[ALAMEDA].z = R; W.set(x, z, Math.max(0, R + .3), calm.matches ? 0 : 1);
+    if (R > .4 && clock.t - last > .03) { last = clock.t; for (let j = 0; j < 5; j++) { const a = Math.random() * 6.283; bits.spray(x + Math.cos(a) * R, z + Math.sin(a) * R / .62); } }
+    for (const a of crowd.agents) { if (!a.alive || done.has(a)) continue; const d = Math.hypot(a.pos.x - x, (a.pos.z - z) * .62); if (d < R + .2) { done.add(a); if (Math.random() < .45 && a.tag !== 'cancha' && Math.abs(a.pos.z) > 1.45 && a.pos.y > -.02) crowd.gesture(a, 'cheer', 1.1 + Math.random()); } }
+    if (Math.abs(Math.hypot(PX - x, (PZ - z) * .62) - R) < .4) birds.scare(PX, PZ, 3);
+  });
+  void t0; tween(2200, k => { W.z = r - .7 + k * 5; W.w = calm.matches ? 0 : 1 - k; });
 }
 const until = (f: () => boolean) => new Promise<void>(done => { const s = () => (f() ? done() : void setTimeout(s, 40)); s(); });
 function after() {
@@ -205,9 +221,9 @@ async function close() {
   p.replaceChildren(h, c); p.hidden = false; document.body.classList.add('cierra'); busy = false;
 }
 async function restart() {
-  $('portada').hidden = true; document.body.classList.remove('cierra'); resetPrint(); LIFE.happy = .62; works.reset();
+  $('portada').hidden = true; document.body.classList.remove('cierra'); resetPrint(); city.happy = .62; works.reset();
   $('caja').textContent = 'USD 14,2 M'; $('gente').textContent = 'Gente 62 %'; $('boca').setAttribute('d', 'M14 28h16'); month('Marzo', 3);
-  await night(false); rig.flyTo(stationX(6) + 1.7, .4, 1, 900); ask();
+  await night(false); rig.flyTo(stationX(6) + 1.7, .4, 1.12, 900); ask();
 }
 let nightOn = false, rainOn = false;
 async function night(on: boolean) { if (nightOn === on) return; nightOn = on; $('noche').setAttribute('aria-pressed', String(on)); const a = ink.night; await tween(1400, k => { ink.night = a + ((on ? 1 : 0) - a) * ease(k); }); }
@@ -242,7 +258,7 @@ function measure(now: number, dt: number) {
   const s = [...b.dts].sort((p, q) => p - q), avg = 1000 / (s.reduce((p, q) => p + q, 0) / s.length), low = 1000 / s[Math.floor(s.length * .95)];
   report = `Promedio ${avg.toFixed(0)} cuadros por segundo, en los peores momentos ${low.toFixed(0)}. Calidad ${quality}. ${innerWidth}×${innerHeight} a ${ratio}x. ${gpu}`;
   $('ver').textContent = TEXT.verdict(avg, low);
-  rig.flyTo(stationX(6) + 1.7, .4, 1, 700);
+  rig.flyTo(stationX(6) + 1.7, .4, 1.12, 700);
 }
 const slider = (id: string, k: 'line' | 'dot' | 'shade') => { const i = $<HTMLInputElement>(id); i.value = String(INK_DEFAULT[k]); i.oninput = () => { ink.settings[k] = +i.value; }; };
 slider('sLinea', 'line'); slider('sPunto', 'dot'); slider('sSombra', 'shade');
@@ -263,16 +279,16 @@ const tip = new THREE.Vector3(), NOWHERE = { x0: 1, x1: 0, z0: 1, z1: 0 }, hud =
 function simulate(dt: number, view?: { x0: number; x1: number; z0: number; z1: number }) {
   clock.t += dt; updateSignals(sup.crossings, clock.t);
   taken.clear(); for (const a of crowd.agents) if (a.alive && Math.abs(a.pos.z) < 1.25) for (const c of sup.crossings) if (Math.abs(a.pos.x - c.x) < .5) taken.add(Math.round(c.x * 10));
-  fleet.update(dt, clock.t); life.update(); works.update(dt); volley.update(dt); crowd.rain = ink.rain; crowd.small = rig.zoom * innerHeight * ratio < 2300; crowd.update(dt, view); birds.update(dt, crowd);
+  fleet.update(dt, clock.t); city.update(dt); metro.update(dt); dogs.update(dt, crowd); works.update(dt); volley.update(dt); crowd.rain = ink.rain; crowd.small = rig.zoom * innerHeight * ratio < 2300; crowd.update(dt, view); birds.update(dt, crowd);
 }
 function frame(now: number, dt: number) {
-  rig.tick(now, dt); LIFE.focusX = rig.target.x;
+  rig.tick(now, dt); city.focusX = rig.target.x;
   const top = hud.offsetTop + hud.offsetHeight, cover = (insetTo ? strip.offsetHeight : 0) - top * .7, k = 1 - Math.exp(-dt * 5); rig.inset += (cover / 2 / innerHeight - rig.inset) * k; if (Math.abs(cover / 2 / innerHeight - rig.inset) > 1e-4) rig.apply();
   simulate(dt, groundView(rig.camera, 1.2)); ink.time = calm.matches ? 0 : clock.t; PEN.uWind.value = 1 + ink.rain * .9;
   flag.update(dt); fountain.update(dt); bits.update(dt); act(now);
   if (shakeK > .004) { const p = clock.t * 47, a = shakeK * shakeK * .07 / rig.zoom; rig.camera.position.x += Math.sin(p) * a; rig.camera.position.y += Math.sin(p * 1.31 + 1) * a; shakeK *= Math.exp(-dt * 6.5); if (shakeK <= .004) rig.apply(); }
   aimSun(rig.camera); ink.render(scene, rig.camera); if (shakeK > .004) rig.apply();
-  if (!tag.hidden) { tip.set(X7, 1.5, 2.15).project(rig.camera); tag.style.transform = `translate(${((tip.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - tip.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
+  if (!tag.hidden) { tip.set(X7, 1.75, 2.15).project(rig.camera); tag.style.transform = `translate(${((tip.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - tip.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
 }
 function loop(now: number) {
   const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
@@ -286,7 +302,7 @@ function loop(now: number) {
   if (!hold) requestAnimationFrame(loop);
 }
 let hold = new URLSearchParams(location.search).has('quieto');
-for (let k = 0; k < 900; k++) simulate(.05, NOWHERE);   // start with the street already moving
+city.focusX = rig.target.x; for (let k = 0; k < 1100; k++) simulate(.05, NOWHERE);   // start with the street already moving
 if (!hold) requestAnimationFrame(loop);
 Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, rainy, face, photo, crowd, fleet, works, birds, bits, touch, scene, renderer, sun, setQuality, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
 setTimeout(() => { $('carga').classList.add('fuera'); if (!hold) setTimeout(ask, 900); }, 350);

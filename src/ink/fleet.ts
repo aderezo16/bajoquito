@@ -57,8 +57,12 @@ export class Fleet {
     const w = new Geo(); w.wheel(0, 0, 0, 1, 1, 0x2a2f45); w.wheel(0, 0, 0, .52, 1.12, 0xcbd6ec); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; w.box(Math.cos(a) * .32 - .07, Math.sin(a) * .32 - .07, -.6, .14, .14, 1.2, 0x131b3d); }
     const wg = (w.build(paint, light).children[0] as THREE.Mesh).geometry; this.wheels = new THREE.InstancedMesh(wg, paint, 240); this.wheels.castShadow = true; this.wheels.frustumCulled = false; this.wheels.count = 0; this.wheels.userData.inkColor = true; this.group.add(this.wheels);
   }
+  /** There is no room on the other side, so it would stop on top of the crossing. */
+  private full(x: number, b: Car) { const need = b.len + .75; const jam = (ox: number, len: number, dir: number, v: number) => { const rear = (ox - x) * b.dir - len / 2; return dir === b.dir && v < .5 && rear > -.6 && rear < need; }; return this.list.some(o => o !== b && jam(o.x, o.len, o.dir, o.v)) || this.blocks.some(o => jam(o.x, o.len, o.dir, 0)); }
   /** Free distance ahead of something at x (its nose), up to the next vehicle or a crossing with people on it. */
   ahead(nose: number, dir: 1 | -1) { let g = Infinity; for (const o of this.list) if (o.dir === dir) { const d = (o.x - nose) * dir - o.len / 2; if (d > -.4) g = Math.min(g, d - .25); } for (const c of this.crossings) { const d = (c.x - nose) * dir - .5; if (d > -.1 && this.busy(c.x)) g = Math.min(g, d); } return Math.max(0, g); }
+  /** Nobody is standing or rolling over the crossing at x. */
+  clear(x: number) { return !this.list.some(b => Math.abs(b.x - x) < b.len / 2 + .36) && !this.blocks.some(b => Math.abs(b.x - x) < b.len / 2 + .3); }
   sweep(x: number, r: number, dir: 1 | -1) { for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].dir === dir && Math.abs(this.list[i].x - x) < r) this.list.splice(i, 1); }
   update(dt: number, t: number) {
     for (const dir of [1, -1] as const) if (t >= this.next[dir]) {
@@ -69,7 +73,7 @@ export class Fleet {
     }
     for (const b of this.list) {
       const front = b.x + b.dir * b.len / 2, go = !!this.rush && this.rush.dir === b.dir && b.x > this.rush.x0 && b.x < this.rush.x1; let limit = Infinity;
-      for (const c of this.crossings) { const a = (c.x - b.dir * .58 - front) * b.dir; if (a > -.06 && a < 2.4 && ((!go && !carsMayPass(c, t)) || this.busy(c.x))) limit = Math.min(limit, a); }
+      for (const c of this.crossings) { const a = (c.x - b.dir * .58 - front) * b.dir; if (a > -.06 && a < 2.4 && ((!go && !carsMayPass(c, t)) || this.busy(c.x) || this.full(c.x, b))) limit = Math.min(limit, a); }
       for (const o of this.list) if (o !== b && o.dir === b.dir) { const g = (o.x - b.x) * b.dir - (o.len + b.len) / 2; if (g > -.2) limit = Math.min(limit, g - .3); }
       for (const o of this.blocks) if (o.dir === b.dir) { const g = (o.x - b.x) * b.dir - (o.len + b.len) / 2; if (g > -.2) limit = Math.min(limit, g - .45); }
       if (b.kind === 'bus' && !go) {                                            // buses pick people up in front of each station

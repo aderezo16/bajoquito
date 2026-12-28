@@ -66,8 +66,8 @@ export function buildBody(fine = 1) {
   m.tube([{ y: .385, rx: .062, rz: .052, b: 0 }, { y: .42, rx: .09, rz: .066, b: 0 }, { y: .47, rx: .088, rz: .062, b: 0, b2: B.chest, w: .35 }, { y: .53, rx: .088, rz: .062, b: B.chest, b2: 0, w: .25 }, { y: .61, rx: .099, rz: .066, b: B.chest }, { y: .665, rx: .092, rz: .06, b: B.chest }, { y: .7, rx: .045, rz: .042, b: B.chest }], C.shirt, 0, 10);
   m.tube([{ y: .68, rx: .032, b: B.chest }, { y: .74, rx: .034, b: B.head }], C.skin, 0, 7);
   m.ball(0, .845, .004, .122, .128, .116, B.head, C.skin, 0, 12, 8);
-  for (const s of [1, -1]) { m.ball(.045 * s, .855, .112, .013, .019, .01, B.head, C.ink, 0, 6, 4); m.ball(.121 * s, .84, 0, .02, .03, .02, B.head, C.skin, 0, 6, 4); }
-  m.ball(0, .828, .122, .014, .015, .016, B.head, C.skin, 0, 6, 4);
+  for (const s of [1, -1]) { m.ball(.045 * s, .838, .113, .014, .02, .01, B.head, C.ink, 0, 6, 4); m.ball(.121 * s, .84, 0, .02, .03, .02, B.head, C.skin, 0, 6, 4); }
+  m.ball(0, .812, .122, .014, .014, .015, B.head, C.skin, 0, 6, 4); m.ball(0, .782, .108, .024, .006, .008, B.head, C.ink, 0, 6, 3);
   // what still matters in a shadow goes first
   const px = -.126, pz = .02;
   m.tube([{ y: .36, rx: .006, x: px, z: pz, b: B.prop }, { y: .98, rx: .006, x: px, z: pz, b: B.prop }], C.ink, W.umbrella, 5);
@@ -78,12 +78,12 @@ export function buildBody(fine = 1) {
   const shadow = m.idx.length;
   // hair and hats
   const cap = (y: number, r: number, h: number, c: number, part: number, z = -.014, back = 0) => m.tube([{ y, rx: r, rz: r, z: z - back, b: B.head }, { y: y + h * .45, rx: r * .98, rz: r * .98, z, b: B.head }, { y: y + h * .8, rx: r * .72, rz: r * .72, z, b: B.head }, { y: y + h, rx: r * .25, rz: r * .25, z, b: B.head }], c, part, 12);
-  cap(.875, .131, .115, C.hair, W.shortHair); m.tube([{ y: .79, rx: .11, rz: .06, z: -.075, b: B.head }, { y: .9, rx: .126, rz: .075, z: -.062, b: B.head }], C.hair, W.shortHair, 10);
-  cap(.875, .134, .118, C.hair, W.longHair); m.tube([{ y: .66, rx: .1, rz: .045, z: -.075, b: B.head, b2: B.chest, w: .4 }, { y: .75, rx: .125, rz: .062, z: -.07, b: B.head }, { y: .9, rx: .13, rz: .078, z: -.062, b: B.head }], C.hair, W.longHair, 10);
+  cap(.895, .131, .095, C.hair, W.shortHair, -.022); m.tube([{ y: .79, rx: .11, rz: .06, z: -.075, b: B.head }, { y: .9, rx: .126, rz: .075, z: -.062, b: B.head }], C.hair, W.shortHair, 10);
+  cap(.892, .134, .101, C.hair, W.longHair, -.022); m.tube([{ y: .66, rx: .1, rz: .045, z: -.075, b: B.head, b2: B.chest, w: .4 }, { y: .75, rx: .125, rz: .062, z: -.07, b: B.head }, { y: .9, rx: .13, rz: .078, z: -.062, b: B.head }], C.hair, W.longHair, 10);
   m.ball(0, 1.0, -.06, .05, .05, .05, B.head, C.hair, W.bun, 8, 6);
   m.tube([{ y: .885, rx: .152, rz: .165, z: .012, b: B.head }, { y: .9, rx: .152, rz: .165, z: .012, b: B.head }, { y: .905, rx: .14, z: -.004, b: B.head }, { y: .96, rx: .122, z: -.006, b: B.head }, { y: 1.0, rx: .06, z: -.006, b: B.head }], C.yellow, W.helmet, 12);
   cap(.885, .133, .1, C.accent, W.cap); m.tube([{ y: .888, rx: .085, rz: .075, z: .12, b: B.head }, { y: .9, rx: .08, rz: .07, z: .118, b: B.head }], C.accent, W.cap, 10);
-  for (const s of [1, -1]) m.tube([{ y: .834, rx: .034, rz: .006, x: .045 * s, z: .122, b: B.head }, { y: .876, rx: .034, rz: .006, x: .045 * s, z: .122, b: B.head }], C.blue, W.glasses, 8);
+  for (const s of [1, -1]) m.tube([{ y: .816, rx: .034, rz: .006, x: .045 * s, z: .122, b: B.head }, { y: .858, rx: .034, rz: .006, x: .045 * s, z: .122, b: B.head }], C.blue, W.glasses, 8);
   // clothes
   m.tube([{ y: .47, rx: .17, rz: .125, b: B.chest }, { y: .56, rx: .15, rz: .105, b: B.chest }, { y: .67, rx: .115, rz: .078, b: B.chest }, { y: .71, rx: .05, rz: .048, b: B.chest }], C.accent, W.shawl, 12, true);
   m.tube([{ y: .48, rx: .066, rz: .034, z: -.095, b: B.chest }, { y: .52, rx: .074, rz: .042, z: -.1, b: B.chest }, { y: .64, rx: .07, rz: .042, z: -.098, b: B.chest }, { y: .67, rx: .05, rz: .03, z: -.09, b: B.chest }], C.accent, W.backpack, 9);

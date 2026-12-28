@@ -12,7 +12,7 @@ button.rojo { background: var(--red); color: #fff; } button.rojo:hover { backgro
 #hud .titular { font-size: 1.72em; padding-top: .1em; } #hud i { font-style: normal; }
 #hud ul { list-style: none; display: flex; gap: 1.3em; margin: 0; padding: 0; } #hud li { display: flex; align-items: center; gap: .4em; white-space: nowrap; } #hud svg { width: 1.5em; height: 1.5em; }
 #mes { white-space: nowrap; } #mes.gira { animation: gira .5s; } @keyframes gira { 0% { transform: rotateX(90deg); } 60% { transform: rotateX(-18deg); } }
-.sube { animation: sube .9s; transform-origin: left center; } @keyframes sube { 25% { transform: scale(1.22); } }
+.sube { animation: sube .9s; transform-origin: left center; } @keyframes sube { 25% { transform: scale(1.12); } }
 
 #aviso { position: fixed; left: 0; top: 0; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; color: #fff; will-change: transform; }
 #aviso span { background: var(--red); border: max(3px, calc(var(--u) * 4)) solid var(--ink); padding: .3em .75em; white-space: nowrap; font-size: 1.05em; } #aviso:hover span { background: #A92415; }
