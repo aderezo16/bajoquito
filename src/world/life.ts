@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { Crowd, Step } from '../engine/crowd';
+import type { Crowd as FullCrowd, Step } from '../engine/crowd';
 import { pedCanCross } from '../engine/traffic';
 import { Trains } from '../engine/traffic';
 import { AV, FACILITY_X, Mood, R1, SLICE, TUNNEL_Y, stationX, streetX } from './config';
 import { Crossing } from './surface';
 
+/** Any crowd that can take people in and say who is around. */
+type Crowd = Pick<FullCrowd, 'agents' | 'spawn'>;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 /** What the game tells the crowds: where the camera is, how happy the city is, how full each station gets. */
-export const LIFE = { focusX: stationX(6), happy: 0.72, crowd: Array(15).fill(0.5) as number[], /** most people walking around at once */ people: 70 };
+export const LIFE = { focusX: stationX(6), happy: 0.72, crowd: Array(15).fill(0.5) as number[], /** most people walking around at once */ people: 70, /** how much of the pavement each one uses */ spread: 0 };
 const near = (i: number, span = 2) => Math.abs(stationX(i) - LIFE.focusX) <= span * 5.8 + 3;
 /** Mood of someone who just showed up: happier city, more smiles. */
 function moodNow(): Mood { const h = LIFE.happy, r = Math.random(); return r < h * 0.95 ? 'h' : r < h * 0.95 + (1 - h) * 0.55 ? 'n' : 's'; }
@@ -49,7 +51,7 @@ export class SurfaceLife {
     const st = pick(this.stations());
     const door = pick(this.doors());
     const mood = moodNow(), face = Math.random() < 0.35;
-    const front = 1.78, back = -1.95;
+    const front = 1.78 + (Math.random() - 0.3) * LIFE.spread, back = -1.95 + (Math.random() - 0.5) * LIFE.spread;
     let start: THREE.Vector3, route: Step[];
     if (r < 0.42) {                                         // from a house door on the back row to the metro
       const c = this.crossingFor(door, stationX(st));

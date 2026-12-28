@@ -6,33 +6,37 @@ import './style.css';
 import * as THREE from 'three';
 import { CameraRig } from '../engine/camera';
 import { Geo } from '../engine/geo';
-import { Crowd } from '../engine/crowd';
-import { Buses, updateSignals } from '../engine/traffic';
-import { SLICE_X0, SLICE_X1, SPACING, stationX } from '../world/config';
-import { MAT, buildSurface } from '../world/surface';
+import { updateSignals } from '../engine/traffic';
+import { R1, SLICE_X0, SLICE_X1, SPACING, stationX, streetX } from '../world/config';
+import { KEEP_CLEAR, MAT, buildSurface } from '../world/surface';
 import { LIFE, SurfaceLife } from '../world/life';
 import { recolor, useInks } from '../ink/palette';
-import { FLAG, PRINT, inkify, inkifyTree } from '../ink/material';
-import { InkPipeline } from '../ink/pipeline';
+import { FLAG, HOLE_DEPTH, PEN, PRINT, inkify, inkifyTree } from '../ink/material';
+import { INK_DEFAULT, InkPipeline } from '../ink/pipeline';
+import { bakeTextures, chunk } from '../ink/chunks';
 import { buildHills } from '../ink/hills';
+import { buildFront } from '../ink/front';
 import { tileRoof } from '../ink/roof';
+import { People } from '../ink/people';
+import { Fleet } from '../ink/fleet';
+import { Bits, Cloth, Fountain, Pigeons, Volley } from '../ink/toys';
+import { Works } from '../ink/works';
 import { Look, Who, buildPortrait } from '../ink/portrait';
+import { TEXT } from './text';
 
 /** «Tinta viva» moving: the real city, people and buses drawn in ink, with one decision from start to front page. */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const ALAMEDA = 7;
+const ALAMEDA = 7, X7 = stationX(ALAMEDA);
 
 // ---------- the city ----------
 useInks();
 Geo.lowDetail = true;
+KEEP_CLEAR.push([X7 - 1.9, 3.4, X7 + 2.2, 5.5], [streetX(8) + .55, 3.7, streetX(8) + 2.75, 7.3]);
 const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('scene'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.localClippingEnabled = true; renderer.autoClear = false;
 renderer.toneMapping = THREE.NoToneMapping;
-/** On ordinary screens the sheet is drawn at 1.5x and reduced, so the lines come out smooth. Weak computers drop to 1x. */
-let ratio = devicePixelRatio < 1.5 ? 1.5 : Math.min(devicePixelRatio, 2);
 const scene = new THREE.Scene(), clock = { t: 0 };
-const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.camera.near = 1; sun.shadow.camera.far = 90;
 scene.add(sun, sun.target);
 for (const k of ['red', 'green', 'off'] as const) { MAT[k].color.set(k === 'off' ? '#CBD6EC' : k === 'red' ? '#131B3D' : '#F7C552'); inkify(MAT[k], FLAG.glow); }
 const sup = buildSurface(), hills = buildHills();
@@ -40,12 +44,28 @@ recolor(sup.root);
 const focusMats = new Map<string, THREE.MeshLambertMaterial>();
 for (const p of sup.places) { const m = inkifyTree(p.group, FLAG.solid, true); if (m) focusMats.set(p.id, m); }
 inkifyTree(sup.root);
-scene.add(sup.root, hills);
-const crowd = new Crowd(320); crowd.size = 1.22; inkifyTree(crowd.group, FLAG.live); sup.root.add(crowd.group);
-const buses = new Buses(sup.crossings, x => crowd.agents.some(a => a.alive && Math.abs(a.pos.x - x) < 0.45 && Math.abs(a.pos.z) < 1.25)); sup.root.add(buses.group);
+const plaza = { x0: streetX(6) + .3, x1: streetX(7) - .3, z0: R1.z0, z1: R1.z1 }, PX = (plaza.x0 + plaza.x1) / 2, PZ = (R1.z0 + R1.z1) / 2; PEN.uPlaza.value.set(PX, PZ);
+const lot = (i: number) => new THREE.Box3(new THREE.Vector3(streetX(i), 0, R1.z0), new THREE.Vector3(streetX(i + 1), 9, R1.z1));
+bakeTextures(sup.root, { plaza, stone: [lot(5), lot(7)] }); bakeTextures(hills, { plaza, stone: [] });
+chunk(sup.decor, SPACING * 2, SLICE_X0);
+const front = buildFront(), municipio = sup.places.find(p => p.id === 'municipio')!, roof = tileRoof(municipio);
+scene.add(sup.root, hills, front, roof);
+sup.root.traverse(o => { if ((o as THREE.Mesh).isMesh && o.castShadow) (o as THREE.Mesh).customDepthMaterial = HOLE_DEPTH; });
+
+// ---------- everything that moves ----------
+const bits = new Bits(), crowd = new People(360), taken = new Set<number>();
+crowd.solids.push([PX, PZ, .74]); for (const s of [[.9, .9], [-.9, .9], [.9, -.9], [-.9, -.9]]) crowd.solids.push([s[0] > 0 ? plaza.x0 + .12 + s[0] : plaza.x1 - .12 + s[0], s[1] > 0 ? R1.z0 + s[1] : R1.z1 + s[1], .1]);
+for (let i = 0; i <= 15; i++) crowd.solids.push([streetX(i) - .42, -1.45, .05], [streetX(i) + .42, 1.45, .05]);
+crowd.solids.push([X7 - .18, 3.03, .62], [X7 - .7, 3.03, .42], [X7 + .3, 3.03, .42]);
+const fleet = new Fleet(sup.crossings, x => taken.has(Math.round(x * 10)));
 const life = new SurfaceLife(crowd, sup.crossings, clock);
-LIFE.happy = 0.62; LIFE.people = 150;
-scene.add(tileRoof(sup.places.find(p => p.id === 'municipio')!));
+LIFE.happy = .62; LIFE.people = 115; LIFE.spread = .55;
+const flagBox = new THREE.Box3().setFromObject(roof), flag = new Cloth((flagBox.min.x + flagBox.max.x) / 2, flagBox.max.y + 1.15, (flagBox.min.z + flagBox.max.z) / 2);
+const birds = new Pigeons(plaza, PX, PZ, 32), fountain = new Fountain(PX, PZ), volley = new Volley(crowd, streetX(8) + 1.62, 5.5);
+let shakeK = 0; const shake = (k: number) => { if (!calm.matches) shakeK = Math.min(1.4, shakeK + k); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const works = new Works(X7, { people: crowd, fleet, bits, shake });
+scene.add(crowd.group, fleet.group, bits.group, flag.group, birds.mesh, fountain.mesh, volley.group, works.group);
 
 // printed neighbourhoods: what you inherit has colour, the rest is one blue ink
 PRINT.uGrid.value.set(stationX(0), SPACING);
@@ -55,31 +75,55 @@ const INHERIT: [number, number, number, number][] = [[6, 0, -4.6, 4.3], [3, 0, -
 function resetPrint() { print.forEach(v => (v.z = -3)); for (const [i, dx, z, r] of INHERIT) print[i].set(stationX(i) + dx, z, r); }
 resetPrint();
 
-// ---------- camera and sheet ----------
-const rig = new CameraRig(renderer.domElement, { x0: SLICE_X0 + 3, x1: SLICE_X1 - 3, z0: -6, z1: 7 }, 29);
-rig.zmin = 0.5; rig.frustum = 16;
+// ---------- camera, sheet and quality ----------
+const rig = new CameraRig(renderer.domElement, { x0: SLICE_X0 + 3, x1: SLICE_X1 - 3, z0: -6, z1: 9 }, 29);
+rig.zmin = .6; rig.frustum = 16;
 const ink = new InkPipeline(renderer), snap = new InkPipeline(renderer);
+type Quality = 'alta' | 'media' | 'baja';
+const QUALITY: Record<Quality, { ratio: number; shadow: number; people: number; occl: boolean; detail: number }> = { alta: { ratio: 2, shadow: 3072, people: 115, occl: true, detail: 1 }, media: { ratio: 1.5, shadow: 2048, people: 100, occl: true, detail: 1 }, baja: { ratio: 1, shadow: 1024, people: 60, occl: false, detail: 0 } };
+let quality: Quality = 'alta', ratio = 1;
+function setQuality(q: Quality) {
+  quality = q; const c = QUALITY[q]; ratio = q === 'baja' ? 1 : devicePixelRatio < 1.5 ? 1.5 : Math.min(devicePixelRatio, c.ratio);
+  sun.shadow.mapSize.set(c.shadow, c.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; LIFE.people = c.people; ink.occlusion = c.occl; ink.detail = c.detail; $<HTMLSelectElement>('calidad').value = q; resize();
+}
 function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); ink.setSize(innerWidth, innerHeight, ratio); rig.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize);
-rig.target.set(stationX(6) + 1.5, 0, 0.6); rig.zoom = 1; resize();
+rig.target.set(stationX(6) + 1.7, 0, .4); rig.zoom = 1; setQuality('alta');
+
+/** Ground covered by a camera, with room for what sticks out of the frame. */
+const corner = new THREE.Vector3(), dir = new THREE.Vector3();
+function groundView(cam: THREE.OrthographicCamera, pad: number) {
+  const v = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; cam.updateMatrixWorld(); cam.getWorldDirection(dir);
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const h of [0, 3]) { corner.set(x, y, 0).unproject(cam); corner.addScaledVector(dir, (h - corner.y) / dir.y); v.x0 = Math.min(v.x0, corner.x); v.x1 = Math.max(v.x1, corner.x); v.z0 = Math.min(v.z0, corner.z); v.z1 = Math.max(v.z1, corner.z); }
+  v.x0 -= pad; v.x1 += pad; v.z0 -= pad; v.z1 += pad; return v;
+}
+/** The shadow map only covers what is on screen, and moves in whole texels so edges stay still. */
+const SUN = new THREE.Vector3(-19.8, 28.6, 17.6).normalize(), SX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), SY = new THREE.Vector3().crossVectors(SUN, SX);
+function aimSun(cam: THREE.OrthographicCamera) {
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9; cam.updateMatrixWorld(); cam.getWorldDirection(dir);
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const h of [0, 2.5]) { corner.set(x, y, 0).unproject(cam); corner.addScaledVector(dir, (h - corner.y) / dir.y); const p = corner.dot(SX), q = corner.dot(SY); a = Math.min(a, p); b = Math.max(b, p); c = Math.min(c, q); d = Math.max(d, q); }
+  const w = Math.ceil((b - a) / 3 + .3) * 3, h = Math.ceil((d - c) / 3 + .3) * 3, k = sun.shadow.camera, tx = w / sun.shadow.mapSize.x, ty = h / sun.shadow.mapSize.y;
+  if (k.right !== w / 2 || k.top !== h / 2) { k.left = -w / 2; k.right = w / 2; k.top = h / 2; k.bottom = -h / 2; k.updateProjectionMatrix(); }
+  sun.target.position.set(0, 0, 0).addScaledVector(SX, Math.round((a + b) / 2 / tx) * tx).addScaledVector(SY, Math.round((c + d) / 2 / ty) * ty); sun.position.copy(sun.target.position).addScaledVector(SUN, 45); sun.target.updateMatrixWorld();
+}
 
 // ---------- people of the strip: a few stills of each, so they blink and talk ----------
 const stills = new Map<string, HTMLCanvasElement>();
 function face(who: Who, l: Look) {
   const k = who + +l.smile + +!!l.blink + +!!l.talk; let c = stills.get(k);
-  if (!c) { const p = buildPortrait(who, l); snap.night = 0; snap.settings.dot = 1; c = snap.still(p.scene, p.cam, 560, 560, true); stills.set(k, c); p.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose()); }
+  if (!c) { const p = buildPortrait(who, l), d = PEN.uDetail.value; snap.night = 0; snap.rain = 0; Object.assign(snap.settings, { line: .9, dot: 1, shade: 1 }); c = snap.still(p.scene, p.cam, 640, 640, true); PEN.uDetail.value = d; stills.set(k, c); p.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose()); }
   return c;
 }
 let actor: { who: Who; smile: boolean; until: number; x: CanvasRenderingContext2D; next: number } | null = null;
 function show(who: Who, smile: boolean, talk = 1600) {
-  const c = document.createElement('canvas'); c.width = c.height = 560;
+  const c = document.createElement('canvas'); c.width = c.height = 640;
   actor = { who, smile, until: performance.now() + talk, x: c.getContext('2d')!, next: 0 }; return c;
 }
 function act(now: number) {
   if (!actor || now < actor.next) return;
-  const talking = now < actor.until, blink = !talking && Math.random() < 0.2;
+  const talking = now < actor.until, blink = !talking && Math.random() < .2;
   actor.next = now + (talking ? 110 : blink ? 120 : 420);
-  actor.x.drawImage(face(actor.who, { smile: actor.smile, blink, talk: talking && Math.random() < 0.55 }), 0, 0);
+  actor.x.drawImage(face(actor.who, { smile: actor.smile, blink, talk: talking && Math.random() < .55 }), 0, 0);
 }
 
 // ---------- the decision, from the red mark to the front page ----------
@@ -88,99 +132,100 @@ let choice: Choice | null = null, busy = false;
 const strip = $('tira'), tag = $('aviso');
 const el = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let insetTo = 0;
 function panels(cls: 'op' | 're', cara: HTMLCanvasElement, ...rest: HTMLElement[]) {
   const f = el('<div class="vi cara"></div>'); cara.setAttribute('role', 'img'); f.append(cara);
-  strip.className = cls; strip.replaceChildren(f, ...rest); requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.add('ve')));
+  strip.className = cls; strip.replaceChildren(f, ...rest); requestAnimationFrame(() => requestAnimationFrame(() => strip.classList.add('ve'))); insetTo = 1;
 }
-const hide = async () => { strip.classList.remove('ve'); await wait(380); };
+const hide = async () => { strip.classList.remove('ve'); insetTo = 0; await wait(380); };
 function tween(ms: number, f: (k: number) => void) { return new Promise<void>(done => { const t0 = performance.now(); const s = () => { const k = Math.min(1, (performance.now() - t0) / (calm.matches ? 1 : ms)); f(k); if (k < 1) requestAnimationFrame(s); else done(); }; s(); }); }
-const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+const ease = (k: number) => (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 function month(name: string, n: number) { const m = $('mes'); m.innerHTML = `<b>${name}</b>, mes <i>${n}</i> de 12`; m.classList.remove('gira'); void m.offsetWidth; m.classList.add('gira'); }
 const pulse = (n: HTMLElement, text: string) => { n.textContent = text; n.classList.remove('sube'); void n.offsetWidth; n.classList.add('sube'); };
 const mark = (on: boolean) => { const m = focusMats.get('st' + ALAMEDA)!; m.userData.ink.value = on ? FLAG.focus : FLAG.solid; ink.hasFocus = on; tag.hidden = !on; };
+const say = (o: { h: string; p?: string }, cls = '') => el(`<div class="vi globo ${cls}"><h2>${o.h}</h2>${o.p ? `<p>${o.p}</p>` : ''}</div>`);
 
 function ask() {
   choice = null; mark(true);
-  const a = show('carmen', false, 2600);
-  a.setAttribute('aria-label', 'Doña Carmen, preocupada');
-  const fix = el('<div class="vi"><div><h3>Repararla bien</h3><p>Cuesta USD 0,4 M y tarda hasta mayo.</p></div><button class="rojo">Firmar la reparación</button></div>');
-  const sign = el('<div class="vi"><div><h3>Poner un letrero</h3><p>No cuesta y se pone hoy mismo.</p></div><button class="rojo">Firmar el letrero</button></div>');
-  fix.querySelector('button')!.onclick = () => decide('reparar', fix); sign.querySelector('button')!.onclick = () => decide('letrero', sign);
-  panels('op', a, el('<div class="vi globo"><h2>Son 84 gradas. Ya no puedo bajar sola.</h2><p>Doña Carmen, 71 años. La escalera eléctrica de La Alameda lleva un mes parada.</p></div>'), fix, sign);
+  const a = show('carmen', false, 2600); a.setAttribute('aria-label', TEXT.alt.worried);
+  const o = el('<div class="opciones"></div>');
+  for (const c of ['reparar', 'letrero'] as const) { const b = el(`<button class="opcion"><span><b>${TEXT.options[c].h}</b><i>${TEXT.options[c].p}</i></span><em>${TEXT.sign}</em></button>`) as HTMLButtonElement; b.onclick = () => decide(c, b); o.append(b); }
+  panels('op', a, say(TEXT.ask), o);
 }
 async function decide(c: Choice, card: HTMLElement) {
   if (busy) return; busy = true; choice = c;
-  card.append(el('<span class="sello golpe">Firmado</span>')); strip.querySelectorAll('button').forEach(b => (b.disabled = true));
-  await wait(900); await hide();
-  tag.hidden = true;
-  rig.flyTo(stationX(ALAMEDA), 1.2, 1.35, 1100);
+  card.classList.add('firmada'); card.append(el(`<strong class="sello golpe">${TEXT.signed}</strong>`)); strip.querySelectorAll('button').forEach(b => (b.disabled = true));
+  setTimeout(() => shake(.55), 90); await wait(850); await hide();
+  mark(false);
   if (c === 'reparar') {
-    pulse($('caja'), 'USD 13,8 M');
-    // the crew works around the station while the calendar moves
-    const X = stationX(ALAMEDA), V = (x: number, z: number) => new THREE.Vector3(x, 0, z), crew = [];
-    for (let k = 0; k < 7; k++) {
-      const p = () => V(X - 1.9 + Math.random() * 3.8, 1.45 + Math.random() * 1.9), route = [];
-      for (let j = 0; j < 40; j++) route.push({ to: p() }, { stand: 0.25 + Math.random() * 0.5 });
-      crew.push(crowd.spawn(p(), route, { color: 0xf7c552, speed: 1.1, tag: 'obra' }));
-    }
-    const a = show('tecnico', true, 1400); a.setAttribute('aria-label', 'Técnico de la escalera, con casco');
-    const w = el('<div class="vi globo"><h2>El repuesto ya está comprado. Dennos dos meses.</h2><div class="barra"><i></i></div></div>');
-    panels('re', a, w, el('<div class="vi"><span class="sello">Firmado</span></div>'));
-    const bar = w.querySelector('i') as HTMLElement; let m = 3;
-    await tween(4200, k => { bar.style.width = k * 100 + '%'; const q = k < 0.34 ? 3 : k < 0.78 ? 4 : 5; if (q !== m) { m = q; month(q === 4 ? 'Abril' : 'Mayo', q); } });
-    crew.forEach(q => { if (q) q.route = [{ vanish: true }], q.i = 0; });
-    mark(false); await hide();
-    // the neighbourhood gets its colour, dot by dot
-    print[ALAMEDA].set(stationX(ALAMEDA) + 0.2, -0.8, -1);
-    rig.flyTo(stationX(ALAMEDA), 0.6, 1.0, 2400);
-    await tween(2600, k => { print[ALAMEDA].z = -1 + ease(k) * 5.7; });
-    LIFE.happy = 0.8; pulse($('gente'), 'Gente 66 %'); $('boca').setAttribute('d', 'M14 26c3 6 13 6 16 0');
-    const b = show('carmen', true, 1500); b.setAttribute('aria-label', 'Doña Carmen, contenta');
-    panels('re', b, el('<div class="vi globo amarillo"><h2>¡Volvió la escalera!</h2><p>La Alameda ganó color. Pagaste USD 0,4 M y la gente te cree un poco más.</p></div>'), after());
+    pulse($('caja'), 'USD 13,8 M'); works.fix(); rig.flyTo(X7 + .35, 2.7, 1.75, 1300);
+    const a = show('tecnico', true, 2600); a.setAttribute('aria-label', TEXT.alt.crew);
+    const w = say(TEXT.crew); w.append(el('<div class="barra"><i></i></div>')); panels('re', a, w);
+    const bar = w.querySelector('.barra i') as HTMLElement; let m = 3;
+    await until(() => { const t = works.t; bar.style.width = Math.min(1, t / Works.LONG) * 100 + '%'; const q = t < 5.6 ? 3 : t < 9 ? 4 : 5; if (q > m) { m = q; month(q === 4 ? 'Abril' : 'Mayo', q); } return t >= Works.LONG; });
+    works.pace = 1; await hide();
+    print[ALAMEDA].set(X7 + .2, .6, -1); rig.flyTo(X7, 1.6, 1.25, 2400);
+    await tween(2400, k => { print[ALAMEDA].z = -1 + ease(k) * 6.4; });
+    LIFE.happy = .8; pulse($('gente'), 'Gente 66 %'); $('boca').setAttribute('d', 'M14 26c3 6 13 6 16 0');
+    const b = show('carmen', true, 2000); b.setAttribute('aria-label', TEXT.alt.happy);
+    panels('re', b, say(TEXT.fixed, 'amarillo'), after());
   } else {
-    await wait(700);
-    for (const [n, i] of [['Abril', 4], ['Mayo', 5]] as const) { month(n, i); await wait(750); }
-    pulse($('gente'), 'Gente 58 %'); $('boca').setAttribute('d', 'M14 30c3-6 13-6 16 0'); LIFE.happy = 0.4;
-    const b = show('carmen', false, 1500); b.setAttribute('aria-label', 'Doña Carmen, molesta');
-    panels('re', b, el('<div class="vi globo azul"><h2>El letrero no me sube.</h2><p>La Alameda sigue en azul. Guardaste el dinero y la gente confía un poco menos.</p></div>'), after());
+    works.post(); rig.flyTo(X7, 2.9, 1.85, 1200);
+    await wait(2600); for (const [n, i] of [['Abril', 4], ['Mayo', 5]] as const) { month(n, i); await wait(900); }
+    await until(() => works.t > 5.8);
+    pulse($('gente'), 'Gente 58 %'); $('boca').setAttribute('d', 'M14 30c3-6 13-6 16 0'); LIFE.happy = .4;
+    const b = show('carmen', false, 2000); b.setAttribute('aria-label', TEXT.alt.angry);
+    panels('re', b, say(TEXT.posted, 'azul'), after());
   }
   busy = false;
 }
+const until = (f: () => boolean) => new Promise<void>(done => { const s = () => (f() ? done() : void setTimeout(s, 40)); s(); });
 function after() {
-  const n = el('<div class="vi"><span class="sello">Firmado</span><button class="rojo">Cerrar el mes</button></div>');
+  const n = el(`<div class="vi"><button class="rojo grande">${TEXT.close}</button></div>`);
   n.querySelector('button')!.onclick = () => close(); return n;
 }
 /** The photo on the front page is taken in the city as you left it. */
 function photo() {
-  const cam = new THREE.OrthographicCamera(-3.9, 3.9, 2.3, -2.3, 1, 160), e = 24 * Math.PI / 180, y = 21 * Math.PI / 180, t = new THREE.Vector3(stationX(ALAMEDA) - 0.1, 0.5, 0.7);
+  const cam = new THREE.OrthographicCamera(-2.9, 2.9, 1.71, -1.71, 1, 160), e = 24 * Math.PI / 180, y = 21 * Math.PI / 180, t = new THREE.Vector3(X7 - .15, .5, 2.7);
   cam.position.set(Math.sin(y) * Math.cos(e), Math.sin(e), Math.cos(y) * Math.cos(e)).multiplyScalar(80).add(t); cam.lookAt(t); cam.updateMatrixWorld();
-  const was = focusMats.get('st' + ALAMEDA)!.userData.ink.value; focusMats.get('st' + ALAMEDA)!.userData.ink.value = FLAG.solid;
-  snap.night = 0; Object.assign(snap.settings, ink.settings, { dot: ink.settings.dot * 1.1 });
-  const c = snap.still(scene, cam, 1000, 590); focusMats.get('st' + ALAMEDA)!.userData.ink.value = was;
-  c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'La estación La Alameda hoy'); return c;
+  crowd.update(0, groundView(cam, .5)); aimSun(cam); snap.night = 0; snap.rain = ink.rain; snap.time = ink.time; Object.assign(snap.settings, ink.settings, { line: .8 });
+  const c = snap.still(scene, cam, 1100, 649); c.setAttribute('role', 'img'); c.setAttribute('aria-label', TEXT.alt.photo); return c;
 }
 async function close() {
   if (busy) return; busy = true;
-  const pic = photo(), ok = choice === 'reparar';
+  const pic = photo(), T = TEXT.paper[choice!];
   await hide(); mark(false);
-  rig.flyTo(stationX(6) + 1, -0.6, 0.95, 1500);
+  rig.flyTo(stationX(6) + 1, -.6, .95, 1500);
   await night(true);
   const p = $('portada');
-  const h = el(`<article class="hoja"><header><b class="titular">El Andén</b><span>Cierre de mayo</span></header><h1 class="titular">${ok ? 'La Alameda ya no sube a pie' : 'Ochenta y cuatro gradas y un letrero'}</h1></article>`);
-  h.append(pic, el(`<p>${ok ? 'La escalera volvió a funcionar después de dos meses de obra. Los vecinos la estrenaron desde temprano.' : 'La estación tiene aviso nuevo y la misma escalera parada. Los vecinos preguntan cuándo la arreglan.'}</p>`));
-  const c = el(`<div class="cierre"><h2 class="titular">${ok ? 'Portada 5 de 12' : 'También cuenta'}</h2><p>${ok ? 'La foto es de tu ciudad, tomada ahora. Cada mes guarda la suya.' : 'Un problema sin resolver también deja portada. La foto muestra el barrio como lo dejaste.'}</p><button class="rojo">Probar la otra opción</button></div>`);
+  const h = el(`<article class="hoja"><header><b class="titular">El Andén</b><span>${TEXT.paper.date}</span></header><h1 class="titular">${T.h}</h1></article>`);
+  h.append(pic, el(`<p>${T.p}</p>`));
+  const c = el(`<div class="cierre"><h2 class="titular">${TEXT.paper.count}</h2><p>${T.note}</p><button class="rojo">${TEXT.again}</button></div>`);
   c.querySelector('button')!.onclick = restart;
   p.replaceChildren(h, c); p.hidden = false; document.body.classList.add('cierra'); busy = false;
 }
 async function restart() {
-  $('portada').hidden = true; document.body.classList.remove('cierra'); resetPrint(); LIFE.happy = 0.62;
+  $('portada').hidden = true; document.body.classList.remove('cierra'); resetPrint(); LIFE.happy = .62; works.reset();
   $('caja').textContent = 'USD 14,2 M'; $('gente').textContent = 'Gente 62 %'; $('boca').setAttribute('d', 'M14 28h16'); month('Marzo', 3);
-  await night(false); rig.flyTo(stationX(6) + 1.5, 0.6, 1, 900); ask();
+  await night(false); rig.flyTo(stationX(6) + 1.7, .4, 1, 900); ask();
 }
-let nightOn = false;
+let nightOn = false, rainOn = false;
 async function night(on: boolean) { if (nightOn === on) return; nightOn = on; $('noche').setAttribute('aria-pressed', String(on)); const a = ink.night; await tween(1400, k => { ink.night = a + ((on ? 1 : 0) - a) * ease(k); }); }
-tag.onclick = () => { if (!busy) rig.flyTo(stationX(ALAMEDA), 1.4, 1.3, 800); };
+async function rainy(on: boolean) { rainOn = on; $('lluvia').setAttribute('aria-pressed', String(on)); const a = ink.rain; await tween(1800, k => { ink.rain = a + ((on ? 1 : 0) - a) * k; }); }
+tag.onclick = () => { if (!busy) rig.flyTo(X7, 2.2, 1.6, 800); };
+
+// ---------- the city answers when you touch it ----------
+const ray = new THREE.Raycaster(), at = new THREE.Vector3();
+function touch(cx: number, cy: number) {
+  if (works.mode === 'fix' && works.t < Works.LONG) { works.pace = 2.6; return 'obra'; }
+  let who = null, bd = 26; for (const a of crowd.agents) { if (!a.alive || a.pos.y < -.2) continue; at.set(a.pos.x, a.pos.y + .3, a.pos.z).project(rig.camera); const d = Math.hypot((at.x + 1) / 2 * innerWidth - cx, (1 - at.y) / 2 * innerHeight - cy); if (d < bd) { bd = d; who = a; } }
+  if (who && who.tag !== 'obra') { crowd.gesture(who, 'wave', 1.6); if (!who.walking) who.heading = .4; return 'persona'; }
+  const g = rig.groundAt(cx, cy); if (birds.scare(g.x, g.z, 1.1)) return 'palomas';
+  ray.setFromCamera(new THREE.Vector2(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2), rig.camera); const h = ray.intersectObjects([sup.decor, front], true)[0], tx = h && (h.object as THREE.Mesh).geometry.getAttribute('aTex');
+  if (h?.face && tx?.getX(h.face.a) === 7) { bits.leaves(h.point.x, h.point.y, h.point.z, 14); return 'árbol'; }
+  return null;
+}
+renderer.domElement.addEventListener('click', e => { if (rig.lastWasClick) touch(e.clientX, e.clientY); });
 
 // ---------- panel: measure and adjust ----------
 let bench: { t0: number; dts: number[] } | null = null;
@@ -189,56 +234,59 @@ let report = '';
 $('medir').onclick = () => { if (busy || bench) return; document.body.classList.add('midiendo'); ($('medir') as HTMLButtonElement).disabled = true; bench = { t0: performance.now(), dts: [] }; };
 function measure(now: number, dt: number) {
   const b = bench!, k = (now - b.t0) / 10000;
-  if (k > 0.03) b.dts.push(dt);
-  rig.target.set(SLICE_X0 + 6 + (SLICE_X1 - SLICE_X0 - 12) * ease(Math.min(1, k)), 0, 0.4); rig.zoom = 1 + Math.sin(k * Math.PI * 4) * 0.42; rig.apply();
-  $('ver').textContent = `Midiendo: ${Math.max(0, Math.ceil(10 - k * 10))} s`;
+  if (k > .03) b.dts.push(dt);
+  rig.target.set(SLICE_X0 + 6 + (SLICE_X1 - SLICE_X0 - 12) * ease(Math.min(1, k)), 0, .4); rig.zoom = 1 + Math.sin(k * Math.PI * 4) * .42; rig.apply();
+  $('ver').textContent = `Midiendo. Faltan ${Math.max(0, Math.ceil(10 - k * 10))} s`;
   if (k < 1) return;
   bench = null; document.body.classList.remove('midiendo'); ($('medir') as HTMLButtonElement).disabled = false;
-  const s = [...b.dts].sort((p, q) => p - q), avg = 1000 / (s.reduce((p, q) => p + q, 0) / s.length), low = 1000 / s[Math.floor(s.length * 0.95)];
-  const v = avg >= 50 && low >= 35 ? 'Va fluido.' : avg >= 30 ? 'Se puede jugar, con algún tirón.' : 'Va lento. Hay que aligerarlo.';
-  report = `Promedio ${avg.toFixed(0)} cuadros por segundo, en los peores momentos ${low.toFixed(0)}. ${innerWidth}×${innerHeight} a ${ratio}x. ${gpu}`;
-  $('ver').textContent = `${v} Promedio ${avg.toFixed(0)} cuadros por segundo y ${low.toFixed(0)} en los peores momentos.`;
-  rig.flyTo(stationX(6) + 1.5, 0.6, 1, 700);
+  const s = [...b.dts].sort((p, q) => p - q), avg = 1000 / (s.reduce((p, q) => p + q, 0) / s.length), low = 1000 / s[Math.floor(s.length * .95)];
+  report = `Promedio ${avg.toFixed(0)} cuadros por segundo, en los peores momentos ${low.toFixed(0)}. Calidad ${quality}. ${innerWidth}×${innerHeight} a ${ratio}x. ${gpu}`;
+  $('ver').textContent = TEXT.verdict(avg, low);
+  rig.flyTo(stationX(6) + 1.7, .4, 1, 700);
 }
-const slider = (id: string, k: 'line' | 'dot' | 'shade') => { const i = $<HTMLInputElement>(id); i.oninput = () => { ink.settings[k] = +i.value; }; };
+const slider = (id: string, k: 'line' | 'dot' | 'shade') => { const i = $<HTMLInputElement>(id); i.value = String(INK_DEFAULT[k]); i.oninput = () => { ink.settings[k] = +i.value; }; };
 slider('sLinea', 'line'); slider('sPunto', 'dot'); slider('sSombra', 'shade');
+let chosen = false; $('calidad').onchange = () => { chosen = true; setQuality($<HTMLSelectElement>('calidad').value as Quality); };
 $('noche').onclick = () => { if (!busy && $('portada').hidden) night(!nightOn); };
+$('lluvia').onclick = () => rainy(!rainOn);
 $('copiar').onclick = async () => {
   const f = (n: number) => n.toFixed(2).replace('.', ','), t = `Tinta viva: línea ${f(ink.settings.line)}, punto ${f(ink.settings.dot)}, sombra ${f(ink.settings.shade)}. ${report || 'Sin medir fluidez.'}`;
   try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado'; } catch { $('ver').textContent = t; }
-  setTimeout(() => ($('copiar').textContent = 'Copiar'), 1600);
+  setTimeout(() => ($('copiar').textContent = 'Copiar datos'), 1600);
 };
 $('abrir').onclick = () => { const c = $('cuerpo'); c.hidden = !c.hidden; $('abrir').setAttribute('aria-expanded', String(!c.hidden)); };
 $('mas').onclick = () => rig.flyTo(rig.target.x, rig.target.z, rig.zoom * 1.35, 300);
 $('menos').onclick = () => rig.flyTo(rig.target.x, rig.target.z, rig.zoom / 1.35, 300);
 
 // ---------- loop ----------
-const tip = new THREE.Vector3(); let last = performance.now(), frames = 0, fpsT = last, slow = 0, seen = 0;
+const tip = new THREE.Vector3(), NOWHERE = { x0: 1, x1: 0, z0: 1, z1: 0 }, hud = $('hud'); let last = performance.now(), frames = 0, fpsT = last, slow = 0;
+function simulate(dt: number, view?: { x0: number; x1: number; z0: number; z1: number }) {
+  clock.t += dt; updateSignals(sup.crossings, clock.t);
+  taken.clear(); for (const a of crowd.agents) if (a.alive && Math.abs(a.pos.z) < 1.25) for (const c of sup.crossings) if (Math.abs(a.pos.x - c.x) < .5) taken.add(Math.round(c.x * 10));
+  fleet.update(dt, clock.t); life.update(); works.update(dt); volley.update(dt); crowd.rain = ink.rain; crowd.small = rig.zoom * innerHeight * ratio < 2300; crowd.update(dt, view); birds.update(dt, crowd);
+}
 function frame(now: number, dt: number) {
-  clock.t += dt; ink.time = calm.matches ? 0 : clock.t;
-  rig.tick(now, dt);
-  LIFE.focusX = rig.target.x;
-  sun.position.set(rig.target.x - 19.8, 28.6, 14.6); sun.target.position.set(rig.target.x, 0, -3); sun.target.updateMatrixWorld();
-  updateSignals(sup.crossings, clock.t); buses.update(dt, clock.t);
-  if (buses.group.children.length !== seen || buses.group.children.some(c => !c.userData.ink)) { seen = buses.group.children.length; for (const c of buses.group.children) if (!c.userData.ink) { recolor(c); inkifyTree(c, FLAG.live); c.userData.ink = true; } }
-  life.update(); crowd.update(dt, rig.camera); act(now);
-  ink.render(scene, rig.camera);
-  if (!tag.hidden) { tip.set(stationX(ALAMEDA), 1.5, 2.15).project(rig.camera); tag.style.transform = `translate(${((tip.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - tip.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
+  rig.tick(now, dt); LIFE.focusX = rig.target.x;
+  const top = hud.offsetTop + hud.offsetHeight, cover = (insetTo ? strip.offsetHeight : 0) - top * .7, k = 1 - Math.exp(-dt * 5); rig.inset += (cover / 2 / innerHeight - rig.inset) * k; if (Math.abs(cover / 2 / innerHeight - rig.inset) > 1e-4) rig.apply();
+  simulate(dt, groundView(rig.camera, 1.2)); ink.time = calm.matches ? 0 : clock.t; PEN.uWind.value = 1 + ink.rain * .9;
+  flag.update(dt); fountain.update(dt); bits.update(dt); act(now);
+  if (shakeK > .004) { const p = clock.t * 47, a = shakeK * shakeK * .07 / rig.zoom; rig.camera.position.x += Math.sin(p) * a; rig.camera.position.y += Math.sin(p * 1.31 + 1) * a; shakeK *= Math.exp(-dt * 6.5); if (shakeK <= .004) rig.apply(); }
+  aimSun(rig.camera); ink.render(scene, rig.camera); if (shakeK > .004) rig.apply();
+  if (!tag.hidden) { tip.set(X7, 1.5, 2.15).project(rig.camera); tag.style.transform = `translate(${((tip.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - tip.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
 }
 function loop(now: number) {
-  const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now;
+  const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
   if (bench) measure(now, raw);
   frame(now, dt);
   frames++;
   if (now - fpsT > 1000) {
     const f = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; $('fps').textContent = `${f.toFixed(0)} cuadros/s`;
-    slow = f < 42 && !document.hidden ? slow + 1 : 0; if (slow >= 3 && ratio > 1) { ratio = ratio > 1.5 ? 1.5 : 1; resize(); slow = 0; }
+    slow = f < 42 && !document.hidden ? slow + 1 : 0; if (slow >= 3 && !chosen && quality !== 'baja') { setQuality(quality === 'alta' ? 'media' : 'baja'); slow = 0; }
   }
   if (!hold) requestAnimationFrame(loop);
 }
 let hold = new URLSearchParams(location.search).has('quieto');
-buses.interval = 7;
-for (let k = 0; k < 1300; k++) { clock.t += 0.05; buses.update(0.05, clock.t); life.update(); crowd.update(0.05, rig.camera); }   // start with the street already moving
+for (let k = 0; k < 900; k++) simulate(.05, NOWHERE);   // start with the street already moving
 if (!hold) requestAnimationFrame(loop);
-Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, face, photo, crowd, buses, scene, renderer, sun, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
+Object.assign(window as unknown as Record<string, unknown>, { __ti: { frame, rig, ink, snap, print, ask, decide, close, night, rainy, face, photo, crowd, fleet, works, birds, bits, touch, scene, renderer, sun, setQuality, play() { hold = false; last = performance.now(); requestAnimationFrame(loop); } } });
 setTimeout(() => { $('carga').classList.add('fuera'); if (!hold) setTimeout(ask, 900); }, 350);

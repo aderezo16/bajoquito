@@ -37,12 +37,12 @@ const catedral = (g: G, r: Rng, x: number, z: number, w: number, d: number) => u
 const colonialBlock = (g: G, r: Rng, x: number, z: number, w: number, d: number, h = 0.75, lit = 0.22) => use('manzana-colonial')(g, r, { x, z, w, d, h, lit });
 const concejo = (g: G, r: Rng, x: number, z: number, w: number, d: number) => use('concejo')(g, r, { x, z, w, d });
 const municipio = (g: G, r: Rng, x: number, z: number, w: number, d: number) => use('municipio')(g, r, { x, z, w, d });
-const house = (g: G, r: Rng, x: number, z: number, w: number, d: number, h: number, wall: number, roof: number) => use('casa')(g, r, { x, z, w, d, h, wall, roof });
-const tree = (g: G, r: Rng, x: number, z: number, k = 1) => use('arbol')(g, r, { x, z, k });
+export const house = (g: G, r: Rng, x: number, z: number, w: number, d: number, h: number, wall: number, roof: number) => use('casa')(g, r, { x, z, w, d, h, wall, roof });
+export const tree = (g: G, r: Rng, x: number, z: number, k = 1) => use('arbol')(g, r, { x, z, k });
 /** A mid-rise building from the workshop model «Edificio», sized for its lot. */
 const tower = (g: G, r: Rng, x: number, z: number, colsFrente: number, colsLado: number, pisos: number, pared: string) =>
   buildModel(approved('edificio'), g, r, { ...approved('edificio').defaults, x, z, colsFrente, colsLado, pisos: Math.min(10, pisos), pared, cornisa: r.pick(['#F6C98E', '#E9EDF5', '#C9CED8', '#E8D9BE', '#9AA6C4']), iluminadas: 0.35 } as never);
-const lamp = (g: G, x: number, z: number) => use('farol')(g, rng(1), { x, z });
+export const lamp = (g: G, x: number, z: number) => use('farol')(g, rng(1), { x, z });
 const trafficPole = (g: G, x: number, z: number) => use('semaforo')(g, rng(1), { x, z });
 const stationPavilion = (g: G, x: number, zc: number, broken = false) => use('estacion-superficie')(g, rng(1), { x: x - 1.55, z: 1.35, zc, broken });
 
@@ -72,6 +72,9 @@ function hitBox(x: number, y: number, z: number, w: number, h: number, d: number
   m.position.set(x + w / 2, y + h / 2, z + d / 2);
   return m;
 }
+
+/** Places where parks leave the ground free (courts, works): x0, z0, x1, z1. */
+export const KEEP_CLEAR: [number, number, number, number][] = [];
 
 export function buildSurface() {
   const root = new THREE.Group(); root.name = 'surface';
@@ -126,7 +129,9 @@ export function buildSurface() {
       const tx = x0 + 0.35 + r.next() * (w - 0.7), tz = z0 + 0.35 + r.next() * (z1 - z0 - 0.7);
       if (path && Math.abs(tx - (x0 + w / 2)) < 0.45) continue;
       if (tz > F1.z1 - 0.2 && tz < F2.z0 + 0.2) continue;
-      tree(g, r, tx, tz, 0.75 + r.next() * 0.3);
+      const k = 0.75 + r.next() * 0.3;
+      if (KEEP_CLEAR.some(c => tx > c[0] - 0.35 && tx < c[2] + 0.35 && tz > c[1] - 0.35 && tz < c[3] + 0.35)) continue;
+      tree(g, r, tx, tz, k);
     }
   };
   for (let i = SLICE.from; i <= SLICE.to; i++) {

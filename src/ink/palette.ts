@@ -37,6 +37,7 @@ export function useInks() {
     }
   }
   (approved('municipio').defaults as Record<string, unknown>).fronton = false;
+  (approved('municipio').defaults as Record<string, unknown>).bandera = false;      // it flies its own cloth, see toys.ts
   Object.assign(approved('persona').defaults, { altura: 0.37, cabeza: 0.066 });
 }
 

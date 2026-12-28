@@ -21,18 +21,20 @@
   <section id="portada" hidden></section>
 
   <aside id="panel">
-    <button id="abrir" aria-expanded="true" aria-controls="cuerpo"><span>Prueba</span><b id="fps">midiendo</b></button>
-    <div id="cuerpo">
+    <button id="abrir" aria-expanded="false" aria-controls="cuerpo"><span>Medir y ajustar</span><b id="fps"></b></button>
+    <div id="cuerpo" hidden>
       <button id="medir" class="rojo">Medir fluidez</button>
-      <p id="ver" aria-live="polite">Un recorrido de 10 segundos.</p>
-      <label>Grosor de línea<input id="sLinea" type="range" min="0.5" max="1.8" step="0.05" value="1"></label>
-      <label>Tamaño del punto<input id="sPunto" type="range" min="0.6" max="2" step="0.05" value="1"></label>
-      <label>Sombra<input id="sSombra" type="range" min="0" max="1.6" step="0.05" value="1"></label>
-      <div class="par"><button id="noche" aria-pressed="false">Noche</button><button id="copiar">Copiar</button></div>
+      <p id="ver" aria-live="polite">La cámara recorre la línea durante 10 segundos.</p>
+      <label class="fila">Calidad<select id="calidad"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+      <label>Grosor de línea<input id="sLinea" type="range" min="0.5" max="1.8" step="0.05"></label>
+      <label>Tamaño del punto<input id="sPunto" type="range" min="0.6" max="2" step="0.05"></label>
+      <label>Sombra<input id="sSombra" type="range" min="0" max="1.6" step="0.05"></label>
+      <div class="par"><button id="noche" aria-pressed="false">Noche</button><button id="lluvia" aria-pressed="false">Lluvia</button></div>
+      <button id="copiar">Copiar datos</button>
     </div>
   </aside>
   <div id="zoom"><button id="mas" aria-label="Acercar">+</button><button id="menos" aria-label="Alejar">−</button></div>
-  <div id="carga"><b class="titular">Metro de la Capital</b><span>Entintando la ciudad</span></div>
+  <div id="carga"><b class="titular">Metro de la Capital</b><span>Imprimiendo la ciudad</span></div>
   <script type="module" src="/src/prueba/main.ts"></script>
 </body>
 </html>

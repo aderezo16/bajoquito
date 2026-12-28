@@ -1,30 +1,49 @@
 import * as THREE from 'three';
+import { PEN } from './material';
 
-/** What Andrés can adjust while looking at it. */
+/** What Andrés can adjust while looking at it. His own values are the starting point. */
 export interface InkSettings { line: number; dot: number; shade: number }
-export const INK_DEFAULT: InkSettings = { line: 1, dot: 1, shade: 1 };
+export const INK_DEFAULT: InkSettings = { line: 0.55, dot: 0.85, shade: 1.1 };
 
+const VERT = 'out vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }';
+/** Where light has trouble getting in: corners, under eaves, around feet. Opposite samples cancel slopes, so there is no noise to blur. */
+const OCCL = /* glsl */`
+precision highp float;
+in vec2 u; out vec4 o; uniform sampler2D tD; uniform vec2 stp, sh; uniform float range, rad;
+void main(){
+  ivec2 N = textureSize(tD,0)-1, c = clamp(ivec2(floor((u-sh)*vec2(N+1))),ivec2(0),N); float z = texelFetch(tD,c,0).r; if (z > .99999) { o = vec4(0.); return; }
+  float a = 0., n = 0.;
+  for (int k=0;k<3;k++) { float q = k==0 ? .22 : k==1 ? .55 : 1.;
+    for (int i=0;i<4;i++) { float t = (float(i)+float(k)*.33)*.7854; ivec2 d = ivec2(round(vec2(cos(t),sin(t))*stp*q)), a1 = c+d, a2 = c-d; if (d==ivec2(0) || any(lessThan(min(a1,a2),ivec2(0))) || any(greaterThan(max(a1,a2),N))) { n += 1.; continue; }     // whole pixels, so a slope cancels exactly
+      float l = (2.*z-texelFetch(tD,a1,0).r-texelFetch(tD,a2,0).r)*range/(rad*q); a += clamp(l,0.,1.)*(1.-smoothstep(3.,7.,l)*.8); n += 1.; } }
+  o = vec4(a/n);
+}`;
 const FRAG = /* glsl */`
 precision highp float;
 in vec2 u; out vec4 o;
-uniform sampler2D tA, tB, tD;
-uniform vec2 px, pan; uniform float S, range, wpp, line, dotK, shadeK, port, night, hasFocus, time;
+uniform sampler2D tA, tB, tC, tD, tO;
+uniform vec2 px, pan, sh; uniform float S, range, wpp, line, dotK, shadeK, port, night, hasFocus, time, rain, occl, flash;
 const vec3 INK = vec3(.075,.105,.24), TINT = vec3(.80,.85,.93), PAPER = vec3(.984,.969,.925);
-float hh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float hh(vec2 p){ p = fract(p*vec2(.1031,.1030)); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
 /** Round dots on a tilted grid; s = share of ink. */
 float dots(vec2 g, float an, float sz, float s){
   if (s < .02) return 0.; if (s > .985) return 1.;
   mat2 m = mat2(cos(an),-sin(an),sin(an),cos(an)); vec2 c = fract(m*g/sz)-.5; float r = sqrt(s)*.72, w = .75/(sz*S)+.03;
   return 1.-smoothstep(r-w, r+w, length(c));
 }
+/** Pen hatching, a little uneven. */
+float hatch(vec2 g, float an, float sz, float s){
+  if (s < .03) return 0.; float c = (g.x*cos(an)+g.y*sin(an))/sz+.16*sin((g.y*cos(an)-g.x*sin(an))*.11), w = .8/(sz*S);
+  return 1.-smoothstep(s*.5-w, s*.5+w, abs(fract(c)-.5));
+}
 float flagOf(float a){ return floor(a*8.); }
 void main(){
   vec2 g = gl_FragCoord.xy/S + pan;                                  // grid glued to the city: it moves with it
   vec2 wob = vec2(sin(g.y*.05)+sin(g.x*.031), cos(g.x*.045)+sin(g.y*.027))*.35*px*S*(1.-port*.4);
   vec2 p = u + wob;
-  vec4 A = texture(tA,p), B = texture(tB,p); float z = texture(tD,p).r, has = step(z,.99999);
+  vec4 A = texture(tA,p), B = texture(tB,p), C = texture(tC,p); float z = texture(tD,p).r, has = step(z,.99999);
   float fl = has > .5 ? flagOf(B.a) : -1.;
-  float live = float(fl==1.), glow = float(fl==2.), focus = float(fl==3.), hover = float(fl==4.), hill = float(fl==5.);
+  float live = float(fl==1.), glow = float(fl==2.), focus = float(fl==3.), hover = float(fl==4.), hill = float(fl==5.), bit = float(fl==6.);
   // colour is printed slightly off the line, like two passes of a press
   vec2 off = vec2(-1.5,1.2)*px*S; vec3 al = texture(tA,p+off).rgb; float ha2 = step(texture(tD,p+off).r,.99999);
   vec3 bg = mix(vec3(.973,.953,.902), vec3(.937,.902,.824), u.y);
@@ -33,68 +52,91 @@ void main(){
   vec3 mono = mix(vec3(.53,.62,.80), mix(TINT,PAPER,smoothstep(.62,.93,lum)), smoothstep(.28,.55,lum)); if (ha2 < .5) mono = bg;
   float P = has > .5 ? max(max(B.b, port), focus) : 1.;
   vec3 col = mix(mono, full, dots(g,.9,7.*dotK,P));
-  // shade: dots of blue over whatever is below
-  float shade = has*(1.-smoothstep(.05,.26,A.a))*.52*shadeK*(1.-hill*.5)*(1.-glow);
+  // three tones: light, dots in the shade, dots and hatching where light cannot reach
+  float dark = 1.-smoothstep(.05,.26,A.a), ao = occl > .5 ? smoothstep(.17,.60,texture(tO,p+sh).r) : 0.;
+  float shade = has*(1.-hill*.5)*(1.-glow)*(1.-bit*.7)*clamp((dark*.50+ao*.40*(1.-dark*.45)+C.b)*shadeK+rain*.055,0.,.8);
   float dt = dots(g,.4,(port>.5?8.:5.6)*dotK,shade);
   col = mix(col, col*mix(vec3(.52,.60,.84),vec3(.42,.52,.80),port), dt);
+  // the lit edge of round things: a soft paper highlight
+  vec2 nn = B.xy*2.-1.; float rim = live*(1.-dark)*smoothstep(.55,.9,dot(nn,normalize(vec2(-.62,.78))))*smoothstep(.45,.8,length(nn));
+  col = mix(col, min(col*1.12+.10,vec3(1.)), rim*.8);
+  col = mix(col, PAPER, C.g*(1.-dark*.5)*mix(.55,1.,P));
   // night edition: the same city on blue paper, wiped in from the right
   float nx = mix(1.25,-.25,night), nk = dots(g,.9,11.,smoothstep(nx-.14,nx+.14,u.x));
   if (nk > 0.){
     vec3 nb = mix(vec3(.10,.16,.38),vec3(.067,.11,.27),u.y);
     vec3 nc = mix(vec3(.085,.13,.33),vec3(.27,.36,.68),smoothstep(.2,1.,dot(full,vec3(.3,.59,.11))));
     nc = mix(nc,vec3(.47,.29,.42),clamp((full.r-full.b)*1.3,0.,1.)*.6*P); nc = mix(nc,nc*.58,dt);
+    float wl = dots(g,.4,5.6*dotK,C.a*.85*(1.-dark*.25)); nc = mix(nc, mix(vec3(.93,.70,.36),vec3(.99,.86,.58),lum), wl*.62);
     if (glow > .5) nc = al.b > al.r && lum < .5 ? vec3(.99,.80,.36) : al.b > al.r ? vec3(.50,.66,.92) : vec3(.99,.80,.36);
-    if (live > .5) nc = A.rgb*vec3(.72,.74,.86);
+    if (live+bit > .5) { nc = mix(A.rgb*vec3(.72,.74,.86), A.rgb*vec3(.5,.54,.72), dt); nc = mix(nc, A.rgb*vec3(1.,.93,.78), C.a*.8); }
     if (hill > .5) nc = vec3(.10,.155,.37)+nc*.25;
     col = mix(col, has > .5 ? nc : nb, nk);
   }
   // lines: a crease (normal) or a step in depth. Opposite pairs cancel slopes, so flat ground never draws.
-  float w = line*(port>.5?1.7:1.15)*mix(1.,.62,hill)*mix(1.,.72,live)*S, en = 0., ed = 0., es = 0., ef = 0.; vec2 n0 = B.xy*2.-1.;
-  float t0 = max(.10,wpp*5.), ws = w*(port>.5?2.:1.9);
+  float w = line*(port>.5?1.7:1.15)*mix(1.,.62,hill)*mix(1.,.80,live)*S, en = 0., ed = 0., es = 0., ef = 0., halo = 0.; vec2 n0 = nn;
+  w = max(w,.62);
+  float t0 = max(.10,wpp*5.), tl = live > .5 ? .035 : t0, ws = w*(port>.5?2.:1.9), wh = ws+1.35*S;
   for (int i=0;i<4;i++){
     float a = float(i)*.7854+.2; vec2 d = vec2(cos(a),sin(a)), q = d*w*px, r = d*ws*px;
     vec2 n1 = texture(tB,p+q).xy*2.-1., n2 = texture(tB,p-q).xy*2.-1.;
     en += smoothstep(.28,.55,distance(n0,n1))+smoothstep(.28,.55,distance(n0,n2));
-    ed += smoothstep(t0,t0*2.6,(texture(tD,p+q).r+texture(tD,p-q).r-2.*z)*range);
+    ed += smoothstep(tl,tl*2.6,(texture(tD,p+q).r+texture(tD,p-q).r-2.*z)*range);
     es += smoothstep(t0*4.,t0*9.,(texture(tD,p+r).r+texture(tD,p-r).r-2.*z)*range);
-    if (hasFocus > .5){ vec2 f = d*(2.6+.5*sin(time*4.))*S*px; float f1 = flagOf(texture(tB,p+f).a), f2 = flagOf(texture(tB,p-f).a); ef += float((f1==3.)!=(focus>.5))+float((f2==3.)!=(focus>.5)); }
+    if (live < .5 && port < .5) { vec2 h = d*wh*px; halo += float(flagOf(texture(tB,p+h).a)==1. && texture(tD,p+h).r < z)+float(flagOf(texture(tB,p-h).a)==1. && texture(tD,p-h).r < z); }
+    if (hasFocus > .5){ vec2 f = d*(2.6+.5*sin(time*4.))*S*px; float f1 = flagOf(texture(tB,p+f).a), f2 = flagOf(texture(tB,p-f).a); if (live < .5) ef += float((f1==3.)!=(focus>.5) && f1!=1.)+float((f2==3.)!=(focus>.5) && f2!=1.); }
   }
-  float e = max(max(smoothstep(.04,.42,en/8.)*mix(1.,.6,hill)*mix(1.,port>.5?1.:.3,live), smoothstep(.06,.6,ed/4.)), smoothstep(.12,.7,es/4.)*(1.-hill*.5));
+  // people and vehicles are cut out of the scenery with a thread of bare paper
+  float cut = smoothstep(.5,2.5,halo); col = mix(col, mix(PAPER,vec3(.067,.11,.27),nk), cut*.85);
+  float e = max(max(smoothstep(.04,.42,en/8.)*mix(1.,.6,hill)*mix(1.,port>.5?1.:.42,live), smoothstep(.06,.6,ed/4.)), smoothstep(.12,.7,es/4.)*(1.-hill*.5));
   vec3 lc = mix(INK, vec3(.45,.55,.77), hill); lc = mix(lc, vec3(.22,.32,.60), (1.-P)*(1.-hill)*.75);
   vec3 ln = mix(vec3(.63,.71,.95), vec3(.27,.37,.70), hill); lc = mix(lc, ln, nk);
-  col = mix(col, lc, e*has*(1.-glow*.6)*mix(1.,.85,nk));
+  float hk = has*(1.-hill)*(1.-glow)*(1.-bit)*clamp(ao*1.15-.42+dark*.12,0.,.55)*min(shadeK,1.3);
+  float ink = max(C.r*.62, hatch(g,2.45,4.4*max(dotK,.7),hk)*.55)*(1.-cut);
+  col = mix(col, lc, ink*mix(1.,.55,nk));
+  col = mix(col, lc, e*has*(1.-glow*.6)*mix(1.,.85,nk)*(1.-cut*.6)*(1.-bit*.85));
   if (hover > .5) col = mix(col, vec3(.97,.77,.32), .16);
   if (hasFocus > .5) col = mix(col, vec3(.80,.19,.12), smoothstep(.05,.45,ef/8.));
-  col += (hh(floor(gl_FragCoord.xy/S*1.3))-.5)*.04;                  // paper grain stays on the sheet
-  o = vec4(col,1.);
+  if (rain > .01) {                                                   // rain is drawn on the sheet, not in the city
+    vec2 q = gl_FragCoord.xy/S; q.x += q.y*.16; float ry = 0.;
+    for (int k=0;k<2;k++) { float sz = k==0?26.:41., v = k==0?950.:1300., cx = floor(q.x/sz), r0 = hh(vec2(cx,float(k)+3.)), y = q.y+time*v+r0*900., cy = floor(y/210.), r1 = hh(vec2(cx,cy+float(k)*31.)); float x = fract(q.x/sz)-.2-.6*r1, l = fract(y/210.)-.5; ry = max(ry, (1.-smoothstep(.45,1.2,abs(x)*sz))*step(abs(l),.10+.12*r1)*step(1.-rain*.75,hh(vec2(cy,cx+9.)))); }
+    col = mix(col, mix(vec3(.33,.43,.70),vec3(.62,.70,.95),nk), ry*.62);
+  }
+  // paper: grain, fibres and the tiny gaps a press leaves in solid ink
+  vec2 gp = floor(gl_FragCoord.xy/S*1.3); col += (hh(gp)-.5)*.035+(hh(floor(gl_FragCoord.xy/S*vec2(.12,.9)))-.5)*.012;
+  col = mix(col, PAPER, step(.991,hh(floor(g*1.15)))*smoothstep(.75,.25,dot(col,vec3(.33)))*.45*(1.-nk));
+  o = vec4(mix(col,PAPER,flash),1.);
 }`;
 
-/** Draws a scene in ink: one pass over the city, one over the sheet. */
+/** Draws a scene in ink: one pass over the city, one over the corners, one over the sheet. */
 export class InkPipeline {
   readonly settings: InkSettings = { ...INK_DEFAULT };
-  night = 0; hasFocus = false; time = 0;
-  private g: THREE.WebGLRenderTarget;
-  private mat: THREE.ShaderMaterial;
-  private quad = new THREE.Scene();
+  night = 0; hasFocus = false; time = 0; rain = 0; flash = 0;
+  /** Corner shading and pen texture can be turned off on slow computers. */
+  occlusion = true; detail = 1;
+  private g: THREE.WebGLRenderTarget; private ao: THREE.WebGLRenderTarget;
+  private mat: THREE.ShaderMaterial; private occ: THREE.ShaderMaterial;
+  private quad = new THREE.Scene(); private quadO = new THREE.Scene();
   private qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private pan = new THREE.Vector2(); private prev: THREE.Vector3 | null = null;
+  private pan = new THREE.Vector2(); private odd = new THREE.Vector2(); private prev: THREE.Vector3 | null = null;
   private w = 1; private h = 1; private s = 1;
   private r = new THREE.Vector3(); private up = new THREE.Vector3(); private f = new THREE.Vector3(); private keep = new THREE.Vector3();
 
   constructor(private renderer: THREE.WebGLRenderer) {
-    this.g = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) });
-    const v = (value: unknown) => ({ value });
+    this.g = new THREE.WebGLRenderTarget(4, 4, { count: 3, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) });
+    this.ao = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    const v = (value: unknown) => ({ value }), base = { glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT };
     this.mat = new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, toneMapped: false,
-      vertexShader: 'out vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: FRAG,
-      uniforms: { tA: v(this.g.textures[0]), tB: v(this.g.textures[1]), tD: v(this.g.depthTexture), px: v(new THREE.Vector2()), pan: v(this.pan), S: v(1), range: v(1), wpp: v(1), line: v(1), dotK: v(1), shadeK: v(1), port: v(0), night: v(0), hasFocus: v(0), time: v(0) },
+      ...base, fragmentShader: FRAG,
+      uniforms: { tA: v(this.g.textures[0]), tB: v(this.g.textures[1]), tC: v(this.g.textures[2]), tD: v(this.g.depthTexture), tO: v(this.ao.texture), px: v(new THREE.Vector2()), pan: v(this.pan), sh: v(this.odd), S: v(1), range: v(1), wpp: v(1), line: v(1), dotK: v(1), shadeK: v(1), port: v(0), night: v(0), hasFocus: v(0), time: v(0), rain: v(0), occl: v(1), flash: v(0) },
     });
-    this.quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat));
+    this.occ = new THREE.ShaderMaterial({ ...base, fragmentShader: OCCL, uniforms: { tD: v(this.g.depthTexture), stp: v(new THREE.Vector2()), sh: v(this.odd), range: v(1), rad: v(1) } });
+    const plane = new THREE.PlaneGeometry(2, 2); this.quad.add(new THREE.Mesh(plane, this.mat)); this.quadO.add(new THREE.Mesh(plane, this.occ));
   }
   /** Size in CSS pixels and device pixel ratio. */
   setSize(w: number, h: number, ratio: number) {
     this.s = ratio; this.w = Math.max(1, Math.round(w * ratio)); this.h = Math.max(1, Math.round(h * ratio));
-    this.g.setSize(this.w, this.h);
+    this.g.setSize(this.w, this.h); this.ao.setSize(Math.ceil(this.w / 2), Math.ceil(this.h / 2));
   }
   render(scene: THREE.Scene, cam: THREE.OrthographicCamera, out: THREE.WebGLRenderTarget | null = null, portrait = false) {
     const U = this.mat.uniforms, wpd = (cam.top - cam.bottom) / cam.zoom / this.h;       // world units per device pixel
@@ -104,11 +146,18 @@ export class InkPipeline {
     cam.position.addScaledVector(this.r, Math.round(a / wpd) * wpd - a).addScaledVector(this.up, Math.round(b / wpd) * wpd - b); cam.updateMatrixWorld();
     if (this.prev) { const d = this.f.copy(cam.position).sub(this.prev); this.pan.x += Math.round(d.dot(this.r) / wpd) / this.s; this.pan.y += Math.round(d.dot(this.up) / wpd) / this.s; this.prev.copy(cam.position); }
     else this.prev = cam.position.clone();
-    U.px.value.set(1 / this.w, 1 / this.h); U.S.value = this.s; U.range.value = cam.far - cam.near; U.wpp.value = wpd * this.s;
+    const even = (v: number) => ((Math.round(v * this.s) % 2) + 2) % 2; this.odd.set(even(this.pan.x) / this.w, even(this.pan.y) / this.h);     // the half-size pass slides with the city too
+    const range = cam.far - cam.near, occl = this.occlusion;
+    U.px.value.set(1 / this.w, 1 / this.h); U.S.value = this.s; U.range.value = range; U.wpp.value = wpd * this.s;
     U.line.value = this.settings.line; U.dotK.value = this.settings.dot; U.shadeK.value = this.settings.shade;
-    U.port.value = portrait ? 1 : 0; U.night.value = this.night; U.hasFocus.value = this.hasFocus ? 1 : 0; U.time.value = this.time;
+    U.port.value = portrait ? 1 : 0; U.night.value = this.night; U.hasFocus.value = this.hasFocus ? 1 : 0; U.time.value = this.time; U.rain.value = portrait ? 0 : this.rain; U.occl.value = occl ? 1 : 0; U.flash.value = this.flash;
+    PEN.uPen.value = Math.max(.42, this.settings.line * .62 * this.s); PEN.uDetail.value = this.detail; PEN.uTime.value = this.time; PEN.uRain.value = this.rain; PEN.uRight.value.copy(this.r); PEN.uUp.value.copy(this.up);
     const R = this.renderer;
     R.setRenderTarget(this.g); R.setClearColor(0x000000, 0); R.clear(); R.render(scene, cam);
+    if (occl) {
+      const rad = portrait ? .9 : .17, k = rad / wpd; this.occ.uniforms.stp.value.set(k, k); this.occ.uniforms.range.value = range; this.occ.uniforms.rad.value = rad;
+      R.setRenderTarget(this.ao); R.render(this.quadO, this.qcam);
+    }
     R.setRenderTarget(out); R.render(this.quad, this.qcam);
     cam.position.copy(this.keep); cam.updateMatrixWorld();
   }

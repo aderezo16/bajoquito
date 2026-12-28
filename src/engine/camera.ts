@@ -23,6 +23,9 @@ export class CameraRig {
   private anim: null | ((now: number) => boolean) = null;
   onChange: () => void = () => {};
   moving = false;
+  /** Share of the height covered at the bottom minus the top: the target stays centred in what is left. */
+  inset = 0;
+  private up = new THREE.Vector3();
 
   constructor(private el: HTMLElement, bounds: Bounds, elevation = 33) {
     this.bounds = bounds; this.elev = THREE.MathUtils.degToRad(elevation);
@@ -61,6 +64,7 @@ export class CameraRig {
     this.camera.zoom = this.zoom;
     this.camera.position.copy(this.shown).addScaledVector(this.dir, 120);
     this.camera.lookAt(this.shown);
+    if (this.inset) { this.up.set(0, 1, 0).applyQuaternion(this.camera.quaternion); this.camera.position.addScaledVector(this.up, -this.inset * this.frustum / this.zoom); }
     this.camera.updateProjectionMatrix();
     this.onChange();
   }
