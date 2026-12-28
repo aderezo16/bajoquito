@@ -109,11 +109,11 @@ export class Abajo {
   constructor() {
     const g = new Geo(), X0 = SLICE_X0, W = SLICE_X1 - SLICE_X0, r = rng(12);
     // the ground that was dug: floor, back wall between stations and the cut edge
-    g.plane(X0, 0, -EDGE, W, EDGE * 2, MID); g.plane(X0, -.004, BACK, W, 11.4, n('#A9BBE0')); g.box(X0, 0, BACK - .14, W, 1.75, .06, BLUE); g.box(X0, 1.75, BACK - 4.4, W, .08, 4.4, SAND); g.box(X0, 1.83, BACK - 4.4, W, .02, 4.38, CREAM);
+    g.plane(X0, 0, -EDGE, W, EDGE * 2, MID); g.plane(X0, -.004, BACK, W, 11.4, n('#CBD6EC')); g.box(X0, 0, BACK - .14, W, 1.75, .06, BLUE); g.box(X0, 1.75, BACK - 4.4, W, .08, 4.4, SAND); g.box(X0, 1.83, BACK - 4.4, W, .02, 4.38, n('#EFE6D2'));
     for (let x = X0 + .15; x < X0 + W; x += .36) for (const z of [-.62, .62]) g.box(x, .0, z - .33, .12, .035, .66, DEEP); for (const z of [-.62, .62]) for (const d of [-.21, .21]) g.box(X0, .035, z + d - .016, W, .04, .032, INK);
     for (let i = 0; i <= 15; i++) { const x = stationX(0) + (i - .5) * SPACING; for (const s of [-.28, .28]) g.box(x + s - .03, 0, BACK - .08, .06, 1.75, .1, DEEP); g.box(x - .12, 1.0, BACK - .02, .24, .1, .06, n('#FFE28A'), true); }
     for (let k = 0; k < 26; k++) g.box(X0 + r.next() * W, 1.85, BACK - .4 - r.next() * 3.6, .2 + r.next() * .5, .05 + r.next() * .1, .14 + r.next() * .3, [SAND, CREAM, PALE][k % 3]);
-    for (const [y, h, c] of [[-.35, .35, SAND], [-.8, .45, CREAM], [-1.4, .6, SAND], [-2.2, .8, PALE]] as const) g.box(X0, y, 8.38, W, h, .05, c); for (let k = 0; k < 90; k++) g.box(X0 + r.next() * W, -.3 - r.next() * 1.6, 8.43, .08 + r.next() * .16, .05 + r.next() * .06, .012, [MID, PAPER, ORANGE][k % 3]);
+    for (const [y, h, c] of [[-.35, .35, SAND], [-.8, .45, n('#EFE6D2')], [-1.4, .6, SAND], [-2.2, .8, PALE]] as const) g.box(X0, y, 8.38, W, h, .05, c); for (let k = 0; k < 34; k++) g.roundBox(X0 + r.next() * W, -.42 - r.next() * 1.4, 8.41, .22 + r.next() * .24, .1 + r.next() * .08, .05, [MID, PAPER, PALE][k % 3], .03);
     for (let i = 0; i < 15; i++) estacion(g, i); instalaciones(g);
     const o = g.build(lam(), glo(), 'abajo'); o.traverse(m => { m.userData.inkColor = true; m.castShadow = m.receiveShadow = true; }); bakeTextures(o, { plaza: { x0: 0, x1: 0, z0: 0, z1: 0 }, stone: [] }); chunk(o, SPACING * 2, SLICE_X0); this.group.add(o);
     for (let i = 0; i < 15; i++) { const s = letrero(NOMBRES[i], 1.9, .27, '#131B3D', '#FBF7EC'); s.position.set(stationX(i) + .75, 1.3 + .12, BACK + .034); this.group.add(s); const h = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.8, 5.8), TOCA); h.position.set(stationX(i), .9, 0); h.userData.lugar = 'st' + i; this.toca.push(h); }

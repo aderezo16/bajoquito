@@ -5,7 +5,7 @@
  * It drops by itself when something changes and goes back up; a click moves it by hand.
  * It follows the rule of the game: what works is printed in colour, what does not stays blue, and red is never used here because red is "your turn".
  */
-import './hud.css';
+import './tablero.css';
 
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 type Point = { x: number; y: number };
@@ -14,11 +14,11 @@ type Move = { by: number; why: string };
 /** log: how each finished month ended, 1 well and 0 badly. last: the last thing that moved each figure. */
 export interface State { month: number; cash: number; people: number; trains: number; log: number[]; last: Record<Meter, Move> }
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const el = <T extends Element = HTMLElement>(html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as T; };
-const money = (v: number) => v.toFixed(1).replace('.', ',');
+export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export const el = <T extends Element = HTMLElement>(html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as T; };
+const money = (v: number) => (Math.round(v * 10) < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
 const ease = (k: number) => 1 - (1 - k) ** 3;
-function tween(ms: number, f: (k: number) => void) { const t0 = performance.now(), s = () => { const k = calm.matches ? 1 : Math.min(1, (performance.now() - t0) / ms); f(ease(k)); if (k < 1) requestAnimationFrame(s); }; s(); }
+export function tween(ms: number, f: (k: number) => void) { const t0 = performance.now(), s = () => { const k = calm.matches ? 1 : Math.min(1, (performance.now() - t0) / ms); f(ease(k)); if (k < 1) requestAnimationFrame(s); }; s(); }
 
 // ---------- drawings: each one exists twice, in blue and in colour, and the level decides how much colour shows ----------
 const INK = '#131B3D';
@@ -56,25 +56,28 @@ function paint(root: Element, k: Meter, v: number) {
   root.querySelector('.nivel')!.setAttribute('transform', k === 'people' ? `translate(${(v * 1.5).toFixed(2)} -4) rotate(90)` : `translate(0 ${(100 - v * .94).toFixed(2)})`);
   if (k === 'people') root.querySelectorAll('.boca').forEach(b => { const m = mood(v); b.setAttribute('d', MOUTH[m]); (b as SVGElement).style.fill = m === 2 ? '' : 'none'; });
 }
-// ---------- flaps ----------
-function flip(t: HTMLElement, to: string, delay: number, quiet: boolean) {
+// ---------- cards ----------
+/** One card for each whole figure: it turns through a few values in between, so you see it go up or down and it always reads as one number. */
+export function flip(t: HTMLElement, to: string, through: string[], delay = 0, quiet = false, onTurn: () => void = () => {}) {
   const [up, low, a, b] = [...t.children] as HTMLElement[], put = (e: HTMLElement, c: string) => { e.dataset.c = c; };
   const from = t.dataset.c ?? ' ', settle = (c: string) => { for (const e of [up, low, a, b]) put(e, c); }; t.dataset.c = to; const turn = String(+(t.dataset.t ?? 0) + 1); t.dataset.t = turn;
   for (const e of [a, b]) e.getAnimations().forEach(x => x.cancel());                 // a change that arrives in the middle of another one takes over
   if (quiet || calm.matches || from === to) return settle(to); settle(from);
-  const path = Array.from({ length: 3 + Math.floor(Math.random() * 4) }, () => String(Math.floor(Math.random() * 10))); path.push(to);
-  let now = from; const step = () => {
+  const path = [...through.filter(c => c !== from && c !== to), to]; let now = from;
+  const step = () => {
     if (t.dataset.t !== turn) return; const c = path.shift(); if (c === undefined) return settle(to);
-    put(up, c); put(low, now); put(a, now); put(b, c); now = c; const ms = path.length ? 48 : 90;
+    put(up, c); put(low, now); put(a, now); put(b, c); now = c; const ms = path.length ? 74 : 130; onTurn();
     const fall = a.animate([{ transform: 'rotateX(0)' }, { transform: 'rotateX(-90deg)' }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
     fall.onfinish = () => { b.animate([{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: ms, easing: 'ease-out' }).onfinish = () => { settle(c); fall.cancel(); step(); }; };
   };
   setTimeout(step, delay);
 }
+export const CARD = '<i class="tarjeta"><u></u><u></u><u></u><u></u></i>';
 
 const METERS: Meter[] = ['cash', 'people', 'trains'], LABEL: Record<Meter, string> = { cash: 'Caja', people: 'Gente', trains: 'Trenes' };
-const TILE = '<i class="teja"><u></u><u></u><u></u><u></u></i>', COMMA = TILE.replace('teja', 'teja coma');
-const digits = (k: Meter, v: number) => (k === 'cash' ? money(v).padStart(4, ' ') : String(Math.round(v)).padStart(2, ' '));
+const text = (k: Meter, v: number) => (k === 'cash' ? `${money(v)} M` : `${Math.round(v)} %`);
+/** Up to three figures between the old one and the new one. */
+const between = (k: Meter, a: number, b: number) => [.25, .5, .75].map(q => text(k, a + (b - a) * q));
 const signed = (k: Meter, d: number) => `${d > 0 ? '+' : '−'}${k === 'cash' ? money(Math.abs(d)) + ' M' : Math.abs(Math.round(d))}`;
 const copy = (s: State): State => ({ ...s, log: [...s.log], last: { ...s.last } });
 
@@ -83,15 +86,17 @@ export class Hud {
   private live = el('<p class="lector" aria-live="polite"></p>'); private board: HTMLElement; private toggle: HTMLButtonElement;
   /** Where on the screen the things of the city happen: money goes there and trust comes from there. */
   place: () => Point = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+  /** For the sound of the cards and for whoever wants to open a figure. */
+  onTurn: () => void = () => {}; onPick: ((k: Meter) => void) | null = null;
   constructor(root: HTMLElement, start: State) {
     this.state = copy(start);
     this.board = el(`<div class="tablero"><s></s><s></s>
       <div class="nombre"><strong class="titular">Metro de la Capital</strong><ol>${MONTHS.map(m => `<li title="${m}">${m[0]}</li>`).join('')}</ol></div>
       <p class="motivo" data-m="month"></p>${METERS.map(k => `<p class="motivo" data-m="${k}"></p>`).join('')}<p class="motivo"></p>
-      <div class="dato mes"><b class="titular"></b><span></span></div>
-      ${METERS.map(k => `<div class="dato" data-k="${k}">${icon(k)}<span>${LABEL[k]}</span><div class="valor">${k === 'cash' ? TILE + TILE + COMMA + TILE : TILE + TILE}<b class="titular">${k === 'cash' ? 'M' : '%'}</b></div></div>`).join('')}
+      <div class="dato mes">${CARD}<span></span></div>
+      ${METERS.map(k => `<div class="dato" data-k="${k}">${icon(k)}<span>${LABEL[k]}</span>${CARD}</div>`).join('')}
       <button class="tirador" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8 8 8-8" fill="none" stroke="currentColor" stroke-width="4"/></svg></button></div>`);
-    this.toggle = this.board.querySelector('button')!; this.board.onclick = () => { this.held = !this.open; this.move(!this.open); };
+    this.toggle = this.board.querySelector('button')!; this.board.onclick = e => { const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k as Meter | undefined; if (k && this.onPick) return this.onPick(k); this.held = !this.open; this.move(!this.open); };
     root.replaceChildren(this.live, this.board); this.all(); this.move(false);
   }
   private one<T extends Element = HTMLElement>(q: string) { return this.board.querySelector(q) as unknown as T; }
@@ -100,22 +105,23 @@ export class Hud {
   peek(ms = 3600) { this.move(true); if (!this.held) this.timer = window.setTimeout(() => this.move(false), ms); }
   hide() { this.held = false; this.move(false); }
 
-  private month() {
-    const s = this.state, left = 12 - s.month; this.one('.mes b').textContent = MONTHS[s.month - 1]; this.one('.mes span').textContent = `${s.month} de 12`;
+  private month(quiet = false) {
+    const s = this.state, left = 12 - s.month; flip(this.one('.mes .tarjeta'), MONTHS[s.month - 1], [], 0, quiet, this.onTurn); this.one('.mes span').textContent = `${s.month} de 12`;
     this.one('[data-m=month]').innerHTML = left ? `<b>${left} ${left === 1 ? 'mes' : 'meses'}</b> para terminar` : '<b>Último mes</b>';
     this.board.querySelectorAll<HTMLElement>('ol li').forEach((e, i) => { const past = i < s.month - 1; e.className = past ? (s.log[i] ? 'bien' : 'mal') : i === s.month - 1 ? 'hoy' : ''; e.title = `${MONTHS[i]}: ${past ? (s.log[i] ? 'cerró bien' : 'cerró mal') : i === s.month - 1 ? 'vas aquí' : 'falta'}`; });
   }
-  private why(k: Meter) { const m = this.state.last[k], p = this.one(`[data-m=${k}]`); p.innerHTML = '<b></b> <span></span>'; p.className = `motivo ${m.by > 0 ? 'mas' : 'menos'}`; p.children[0].textContent = signed(k, m.by); p.children[1].textContent = m.why; }
-  private write(k: Meter, v: number, quiet: boolean) { const t = digits(k, v); this.board.querySelectorAll<HTMLElement>(`[data-k=${k}] .teja`).forEach((e, i) => flip(e, t[i] ?? ' ', i * 60, quiet)); }
-  private all() { this.month(); for (const k of METERS) { this.write(k, this.state[k], true); paint(this.one(`[data-k=${k}]`), k, this.state[k]); this.why(k); } this.read(); }
-  private read() { const s = this.state; this.live.textContent = `${MONTHS[s.month - 1]}, mes ${s.month} de 12. Caja: USD ${money(s.cash)} millones. Gente: ${s.people} %. Trenes: ${s.trains} %.`; }
+  private why(k: Meter) { const m = this.state.last[k], p = this.one(`[data-m=${k}]`); p.innerHTML = '<b></b> <span></span>'; const zero = Math.abs(m.by) < (k === 'cash' ? .05 : .5); p.className = `motivo ${zero ? '' : m.by > 0 ? 'mas' : 'menos'}`; p.children[0].textContent = zero ? 'Igual' : signed(k, m.by); p.children[1].textContent = m.why; }
+  private shown: Record<Meter, number> = { cash: 0, people: 0, trains: 0 };
+  private write(k: Meter, v: number, quiet: boolean) { flip(this.one(`[data-k=${k}] .tarjeta`), text(k, v), between(k, this.shown[k], v), 0, quiet, this.onTurn); this.shown[k] = v; }
+  private all() { this.month(true); for (const k of METERS) { this.write(k, this.state[k], true); paint(this.one(`[data-k=${k}]`), k, this.state[k]); this.why(k); } this.read(); }
+  private read() { const s = this.state; this.live.textContent = `${MONTHS[s.month - 1]}, mes ${s.month} de 12. Caja: USD ${money(s.cash)} millones. Gente: ${Math.round(s.people)} %. Trenes: ${Math.round(s.trains)} %.`; }
   private bump(e: Element, cls: string) { e.classList.remove(cls); void (e as HTMLElement).offsetWidth; e.classList.add(cls); }
 
   reset(s: State) { this.state = copy(s); this.all(); }
   /** First look: it comes down turning all its figures. */
-  enter() { if (!calm.matches) for (const k of METERS) { this.board.querySelectorAll<HTMLElement>(`[data-k=${k}] .teja`).forEach(t => flip(t, ' ', 0, true)); setTimeout(() => this.write(k, this.state[k], false), 350); } this.peek(4200); }
+  enter() { if (!calm.matches) for (const k of METERS) { this.write(k, 0, true); setTimeout(() => this.write(k, this.state[k], false), 350); } this.peek(4200); }
   /** The month ends well or badly, and the next one begins. */
-  next(well: boolean) { const s = this.state; s.log[s.month - 1] = +well; s.month = Math.min(12, s.month + 1); this.read(); this.peek(); setTimeout(() => { this.month(); this.bump(this.one('.mes'), 'gira'); }, calm.matches ? 0 : 260); }
+  next(well: boolean) { const s = this.state; s.log[s.month - 1] = +well; s.month = Math.min(12, s.month + 1); this.read(); this.peek(); setTimeout(() => this.month(), calm.matches ? 0 : 420); }
   /** A figure changes: the board comes down, something travels between the city and its drawing, and then the figure turns. */
   change(k: Meter, v: number, why: string) {
     const was = this.state[k], up = v > was, li = this.one(`[data-k=${k}]`); this.state[k] = v; this.state.last[k] = { by: v - was, why }; this.read(); this.peek(5200);

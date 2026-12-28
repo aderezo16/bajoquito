@@ -3,7 +3,7 @@ import { CameraRig } from '../engine/camera';
 import { Geo } from '../engine/geo';
 import { updateSignals } from '../engine/traffic';
 import { R1, SLICE_X0, SLICE_X1, SPACING, stationX, streetX } from '../world/config';
-import { KEEP_CLEAR, MAT, buildSurface } from '../world/surface';
+import { FRONT, KEEP_CLEAR, MAT, buildSurface } from '../world/surface';
 import { recolor, useInks } from '../ink/palette';
 import { FLAG, HOLE_DEPTH, PEN, PRINT, inkify, inkifyTree } from '../ink/material';
 import { InkPipeline } from '../ink/pipeline';
@@ -34,7 +34,7 @@ const CALIDAD: Record<Calidad, { ratio: number; sombra: number; gente: number; o
 
 /** The whole city in ink, above and below the street, and everything the game asks of it. */
 export function creaCiudad(canvas: HTMLCanvasElement) {
-  useInks(); Geo.lowDetail = Geo.crisp = true;
+  useInks(); Geo.lowDetail = Geo.crisp = true; FRONT.clear = true;
   for (const i of ESCALERAS) KEEP_CLEAR.push([stationX(i) - 1.9, 3.4, stationX(i) + 2.4, 6]); KEEP_CLEAR.push([streetX(8) + .55, 3.7, streetX(8) + 2.75, 7.3]);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.localClippingEnabled = true; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping;
@@ -102,10 +102,13 @@ export function creaCiudad(canvas: HTMLCanvasElement) {
   for (const k of ['taller', 'bodega', 'control'] as const) PUNTO[k] = { x: LUGAR[k].x + LUGAR[k].w / 2, y: 1.7, z: 4.2, mira: [LUGAR[k].x + LUGAR[k].w / 2, 4.6, k === 'control' ? 1.5 : 1.28] };
   let vista: Vista = 'arriba', cambiando: Promise<void> | null = null; const deAbajo = (id: string) => id === 'taller' || id === 'bodega' || id === 'control';
   let nocheMeta = 0;
+  /** The pits of the stairs are cut in the street, not in the floor of the station below. */
+  const pozos = PEN.uHole.value.map(v => v.clone()), capa = (b: boolean) => { arriba.visible = !b; sub.group.visible = b; PEN.uHole.value.forEach((v, i) => (b ? v.set(1, 1, -1, -1) : v.copy(pozos[i]))); PEN.uLine.value.set(b ? 1 : SLICE_X0, b ? -1 : SLICE_X1); };
+  const bordes = (b: boolean) => { rig.bounds.x0 = SLICE_X0 + (b ? 8 : 3); rig.bounds.x1 = SLICE_X1 - (b ? 8 : 3); rig.bounds.z0 = b ? -1.5 : -6; rig.bounds.z1 = b ? 5.5 : 9; };
   function ponVista(v: Vista) {
     if (v === vista) return cambiando ?? Promise.resolve();
     return (cambiando = (async () => {
-      await tween(240, k => { ink.flash = k; }); vista = v; const b = v === 'abajo'; arriba.visible = !b; sub.group.visible = b; rig.bounds.z0 = b ? -2 : -6; rig.bounds.z1 = b ? 6 : 9; rig.target.z = Math.min(rig.target.z, rig.bounds.z1); rig.apply(); marcado = resaltado = null; sub.foco = rig.target.x; if (b) sub.puebla(); api.onVista(v);
+      await tween(240, k => { ink.flash = k; }); vista = v; const b = v === 'abajo'; capa(b); bordes(b); rig.target.x = Math.max(rig.bounds.x0, Math.min(rig.bounds.x1, rig.target.x)); rig.target.z = Math.max(rig.bounds.z0, Math.min(rig.bounds.z1, rig.target.z)); rig.apply(); marcado = resaltado = null; sub.foco = rig.target.x; if (b) sub.puebla(); api.onVista(v);
       await tween(320, k => { ink.flash = 1 - k; }); ink.flash = 0; cambiando = null;
     })());
   }
@@ -163,9 +166,9 @@ export function creaCiudad(canvas: HTMLCanvasElement) {
   let lluviaMeta = 0; const lluvia = (si: boolean) => { lluviaMeta = si ? 1 : 0; };
   /** The photo on the front page is taken in the city as you left it. */
   function foto(id: string, w = 1100, h = 649) {
-    const p = PUNTO[id] ?? PUNTO.st6, b = deAbajo(id), va = arriba.visible, vb = sub.group.visible; arriba.visible = !b; sub.group.visible = b; const st = id.startsWith('st'), alto = b ? 2.1 : st ? 1.71 : id === 'municipio' ? 2.7 : 2.4, ancho = alto * w / h;
+    const p = PUNTO[id] ?? PUNTO.st6, b = deAbajo(id), vb = sub.group.visible; capa(b); const st = id.startsWith('st'), alto = b ? 2.1 : st ? 1.71 : id === 'municipio' ? 2.7 : 2.4, ancho = alto * w / h;
     const cam = new THREE.OrthographicCamera(-ancho, ancho, alto, -alto, 1, 160), e = 24 * Math.PI / 180, y = 21 * Math.PI / 180, t = b ? new THREE.Vector3(p.x, .7, 4.9) : st ? new THREE.Vector3(p.x - .1, .55, 2.6) : new THREE.Vector3(p.x, p.y * .42, p.z + 1.4); cam.position.set(Math.sin(y) * Math.cos(e), Math.sin(e), Math.cos(y) * Math.cos(e)).multiplyScalar(80).add(t); cam.lookAt(t); cam.updateMatrixWorld();
-    if (b) { const f = sub.foco; sub.foco = p.x; sub.puebla(); sub.update(0, suelo(cam, .5)); sub.foco = f; } else crowd.update(0, suelo(cam, .5)); sol(cam); snap.night = 0; snap.rain = b ? 0 : ink.rain; snap.time = ink.time; Object.assign(snap.settings, ink.settings, { line: .8 }); const foco = marcado; marcado = null; pinta(); snap.hasFocus = false; const c = snap.still(scene, cam, w, h); marcado = foco; pinta(); arriba.visible = va; sub.group.visible = vb; return c;
+    if (b) { const f = sub.foco; sub.foco = p.x; sub.puebla(); sub.update(0, suelo(cam, .5)); sub.foco = f; } else crowd.update(0, suelo(cam, .5)); sol(cam); snap.night = 0; snap.rain = b ? 0 : ink.rain; snap.time = ink.time; Object.assign(snap.settings, ink.settings, { line: .8 }); const foco = marcado; marcado = null; pinta(); snap.hasFocus = false; const c = snap.still(scene, cam, w, h); marcado = foco; pinta(); capa(vb); return c;
   }
 
   // ---------- every frame ----------

@@ -3,26 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bajo Quito</title>
-  <meta name="description" content="Dirige el Metro de una ciudad inspirada en Quito: trenes, cuentas, Concejo y ciudadanía. Un juego sobre cómo funciona lo público." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
+  <title>Metro de la Capital</title>
+  <meta name="description" content="Doce meses a cargo del Metro de una ciudad inspirada en Quito." />
 </head>
 <body>
-  <canvas id="scene" aria-label="Ciudad en 3D"></canvas>
-  <div id="rainfx"></div>
-  <div id="wrap"><div id="stage">
-    <div id="world"><div id="isoSup"></div><div id="isoSub" style="display:none"></div><svg id="dyn" viewBox="0 0 1440 900" width="1440" height="900" aria-hidden="true" style="pointer-events:none"><g id="dRain"></g><g id="dDust"></g><g id="dBeac"></g></svg></div>
-    <div id="ui"></div>
-    <div id="layer"></div>
-    <div id="top"></div>
-    <div id="fx"></div>
-    <div id="coach"><div id="spot"></div><div id="cbubble"></div></div>
-  </div></div>
-  <div id="line3d"></div>
-  <div id="zoom3d"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button></div>
-  <div id="loading"><b>Bajo Quito</b><span>Levantando la ciudad…</span></div>
-  <!--LEGACY-->
-  <script type="module" src="/src/main.ts"></script>
+  <canvas id="scene" aria-label="La ciudad y su línea de Metro, dibujadas con tinta"></canvas>
+  <div id="ui"></div>
+  <div id="carga"><b class="titular">Metro de la Capital</b><span>Imprimiendo la ciudad</span></div>
+  <script type="module" src="/src/juego/main.ts"></script>
 </body>
 </html>

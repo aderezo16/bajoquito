@@ -24,7 +24,7 @@ import { Citizens, buildStairs } from '../ink/citizens';
 import { Metro } from '../ink/metro';
 import { Dogs } from '../ink/dogs';
 import { Look, Who, buildPortrait } from '../ink/portrait';
-import { Hud, type State } from './hud';
+import { Hud, type State } from '../juego/tablero';
 import { TEXT } from './text';
 
 /** «Tinta viva» moving: the real city, people and buses drawn in ink, with one decision from start to front page. */

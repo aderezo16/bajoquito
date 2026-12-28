@@ -42,6 +42,8 @@ export const PESO = [25, 9, 11, 8, 14, 9, 16, 8, 10, 12, 7, 12, 17.5, 6, 22];
 const PT = PESO.reduce((a, b) => a + b, 0);
 /** What each work costs (USD M). */
 export const COSTO: Record<Falta, number> = { escalera: .4, luz: .25, banos: .2, gotera: .3, agua: .3, camaras: .25, torniquetes: .25, ascensor: .35, falla: .3 };
+/** Going back to a station that was already fixed is a smaller job. */
+export const costoDe = (e: Estacion) => (e.falta ? (e.desde && e.falta !== 'falla' ? Math.round(COSTO[e.falta] * 12) / 20 : COSTO[e.falta]) : 0);
 const FALTAS: (Falta | null)[] = ['banos', 'luz', 'escalera', null, 'gotera', 'agua', null, 'escalera', 'camaras', 'torniquetes', 'luz', 'ascensor', null, 'ascensor', 'escalera'];
 
 export const R = {
@@ -54,7 +56,7 @@ export const R = {
 export const TRIMESTRES = [
   { n: 'La herencia', meta: 'Pide repuestos y llega a abril con trenes en 74 o más' },
   { n: 'Las cuentas', meta: 'Consigue un ingreso nuevo y cierra junio con USD 1 M o más' },
-  { n: 'La ciudad', meta: 'Llega a octubre con 9 estaciones en color' },
+  { n: 'La ciudad', meta: 'Llega a octubre con 12 estaciones en color' },
   { n: 'La elección', meta: 'Que la ciudad vote para que sigas' },
 ];
 const cl = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -101,7 +103,7 @@ const firma = (s: Estado) => { if (s.firmas <= 0) return false; s.firmas--; retu
 
 export function arregla(s: Estado, i: number, gratis = false, sinFirma = gratis) {
   const e = s.est[i]; if (!e.falta || (!sinFirma && !firma(s))) return false;
-  if (!gratis) s.caja -= COSTO[e.falta]; s.gente = cl(s.gente + .7 + PESO[i] / 16); s.pasajeros += PESO[i] * .055; e.falta = null; e.desde = s.mes; anota(s, 'obra', i); return true;
+  if (!gratis) s.caja -= costoDe(e); s.gente = cl(s.gente + .75 + PESO[i] / 14); s.pasajeros += PESO[i] * .055; e.falta = null; e.desde = s.mes; anota(s, 'obra', i); return true;
 }
 export function pideRepuestos(s: Estado) { if (s.compra || !firma(s)) return false; const d = 4 + Math.floor(azar(s) * 3); s.compra = { desde: s.mes, paga: s.mes + 2, llega: s.mes + d, valor: R.compra }; anota(s, 'compra'); return true; }
 export function compraUrgente(s: Estado) { if (s.mes - s.falloGrave > 2 || s.compra?.urgente || !firma(s)) return false; s.caja -= R.urgente; s.compra = { desde: s.mes, paga: 0, llega: s.mes + 1 + Math.floor(azar(s) * 2), valor: 0, urgente: true }; if (azar(s) < .5) s.contraloria = s.mes + 3; anota(s, 'urgente'); return true; }
@@ -139,6 +141,8 @@ export function cierraMes(s: Estado): Cierre {
   }
   // neighbourhoods that wait too long go to the press
   const espera = s.est.findIndex((e, i) => e.falta && m - e.desde >= 5 && !s.memoria['viral' + i]); if (espera >= 0 && azar(s) < .4) { s.memoria['viral' + espera] = m; s.gente = cl(s.gente - 3); av.push({ k: 'viral', tono: 'mal', st: espera }); }
+  // what was fixed also wears out: from May on, now and then a station goes back to its old trouble
+  if (m >= 5 && m < 11 && enColor(s) >= 11 && azar(s) < (s.serv === 'f' ? .16 : .34)) { const l = s.est.map((_, i) => i).filter(i => !s.est[i].falta && FALTAS[i] && FALTAS[i] !== 'escalera' && m - s.est[i].desde >= 3); if (l.length) { const i = l[Math.floor(azar(s) * l.length)]; s.est[i].falta = FALTAS[i]; s.est[i].desde = m; av.push({ k: 'otra', tono: 'mal', st: i }); } }
   if (s.serv === 'r' && azar(s) < .45) { s.gente = cl(s.gente - 3); av.push({ k: 'robo', tono: 'mal', st: [6, 7, 12, 0][Math.floor(azar(s) * 4)] }); }
   if (azar(s) < .5) av.push({ k: 'vida', tono: s.gente >= 55 ? 'bien' : 'mixto', st: Math.floor(azar(s) * 15) });
   const temp = m === 2 ? .97 : m === 7 || m === 8 ? .95 : m === 9 ? 1.04 : 1;
@@ -148,7 +152,7 @@ export function cierraMes(s: Estado): Cierre {
   s.caja += pasajes + s.subsidio + s.otros - costoMes(s);
   s.gente = cl(s.gente + .3 * (rumboGente(s) - s.gente)); s.concejo = cl(s.concejo + .08 * (48 + (s.gente - 50) * .5 - s.concejo)); s.alcalde = cl(s.alcalde + .1 * (50 + (s.gente - 50) * .5 - s.alcalde));
   let meta: boolean | null = null;
-  if (m === 3) meta = s.trenes >= 74 && s.hechos.some(h => h.k === 'compra'); if (m === 6) meta = s.caja >= 1 && ingresoNuevo(s); if (m === 9) meta = enColor(s) >= 9;
+  if (m === 3) meta = s.trenes >= 74 && s.hechos.some(h => h.k === 'compra'); if (m === 6) meta = s.caja >= 1 && ingresoNuevo(s); if (m === 9) meta = enColor(s) >= 12;
   if (s.gente < R.genteMin) s.fin = 'gente'; else if (s.caja < R.cajaMin) s.fin = 'caja'; else if (m >= 12) { s.fin = 'mandato'; s.voto = votacion(s); meta = s.voto > 50; }
   if (meta !== null) s.metas.push(meta);
   if (meta && m < 12) { const i = s.est.reduce((b, e, j) => (e.falta && (b < 0 || PESO[j] > PESO[b]) ? j : b), -1); if (i >= 0) { arregla(s, i, true); av.push({ k: 'premio', tono: 'bien', st: i }); } else { s.caja += .5; av.push({ k: 'premioCaja', tono: 'bien' }); } }     // a goal reached: the city pays for one more station
@@ -158,7 +162,7 @@ export function cierraMes(s: Estado): Cierre {
 export const ingresoNuevo = (s: Estado) => s.subsidio > R.subsidio + .01 || s.pasaje > R.pasaje || !!s.pasajePend || s.est.some(e => e.anuncio > 0);
 /** The city votes on whether you stay. */
 export function votacion(s: Estado) {
-  const v = 50 + (s.gente - 60.5) * 1.1 + (parteColor(s) - .72) * 20 + (s.caja < 0 ? -11 : 0) - s.graves * 3.5 + (s.trenes - 70) * .2 + (s.memoria.voto ?? 0) + (azar(s) - .5) * 2;
+  const v = 50 + (s.gente - 56.8) * 1.1 + (parteColor(s) - .72) * 20 + (s.caja < 0 ? -11 : 0) - s.graves * 3.5 + (s.trenes - 70) * .2 + (s.memoria.voto ?? 0) + (azar(s) - .5) * 2;
   return Math.round(cl(v, 9, 91) * 10) / 10;
 }
 /** What kind of manager you were, from what you did most. */

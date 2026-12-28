@@ -75,6 +75,8 @@ function hitBox(x: number, y: number, z: number, w: number, h: number, d: number
 
 /** Places where parks leave the ground free (courts, works): x0, z0, x1, z1. */
 export const KEEP_CLEAR: [number, number, number, number][] = [];
+/** When on, nothing tall stands between the camera and the entrance of a station. */
+export const FRONT = { clear: false };
 
 export function buildSurface() {
   const root = new THREE.Group(); root.name = 'surface';
@@ -108,7 +110,7 @@ export function buildSurface() {
     while (xs < x1 - 0.6) {
       const ww = r.pick([1.2, 1.5, 1.8]);
       const xe = Math.min(x1, xs + ww);
-      if (skipNear >= 0 && Math.abs((xs + xe) / 2 - stationX(skipNear)) < 1.8) { const tx = (xs + xe) / 2; if (!KEEP_CLEAR.some(c => tx > c[0] - 0.35 && tx < c[2] + 0.35 && z0 + 0.8 > c[1] - 0.35 && z0 + 0.8 < c[3] + 0.35)) tree(g, r, (xs + xe) / 2, z0 + 0.8, 0.8); xs = xe; continue; }
+      const off = (xs + xe) / 2 - stationX(skipNear); if (skipNear >= 0 && (FRONT.clear ? off > -1.75 && off < 2.7 : Math.abs(off) < 1.8)) { const tx = (xs + xe) / 2; if (!KEEP_CLEAR.some(c => tx > c[0] - 0.35 && tx < c[2] + 0.35 && z0 + 0.8 > c[1] - 0.35 && z0 + 0.8 < c[3] + 0.35)) tree(g, r, (xs + xe) / 2, z0 + 0.8, 0.8); xs = xe; continue; }
       if (xe - xs > 0.8) house(g, r, xs, z0 + 0.3, xe - xs - 0.18, z1 - z0 - 0.55, 0.32 + r.next() * 0.14, r.pick(PALETTE.wallSouth), r.pick(PALETTE.roofSouth));
       xs = xe;
     }
@@ -171,6 +173,12 @@ export function buildSurface() {
     }
     // front rows (kept low so the avenue stays visible)
     if (i === 7 || i === 8 || i === 11) park(x0, w, F1.z0, F2.z1, i === 11 ? 22 : 16, i !== 11);
+    else if (z === 'norte' && i !== 14 && FRONT.clear) {
+      // a pocket park with a low shop, so the station is always in sight
+      g.plane(x0 + 1.5, 0.01, F1.z0 + 0.35, w - 1.5, F1.z1 - F1.z0 - 0.5, 0x1c4a3e); house(g, r, x0, F1.z0 + 0.5, 1.2, F1.z1 - F1.z0 - 0.8, 0.36, r.pick(PALETTE.wallSouth), r.pick(PALETTE.roofSouth));
+      for (let k = 0; k < 7; k++) tree(g, r, x0 + 1.9 + (k % 4) * 0.95 + r.next() * 0.3, (k < 4 ? F1.z1 - 0.55 : F1.z0 + 0.95) + r.next() * 0.2, 0.6 + r.next() * 0.2);
+      housesRow(x0, x1, F2.z0, F2.z1);
+    }
     else if (z === 'norte' && i !== 14) { towersRow(x0, x1, F1.z0, F1.z1, [2, 3]); housesRow(x0, x1, F2.z0, F2.z1); }
     else { housesRow(x0, x1, F1.z0, F1.z1, i); housesRow(x0, x1, F2.z0, F2.z1); }
     // sidewalk trees and lamps (never in front of the plaza)

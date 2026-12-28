@@ -4,7 +4,7 @@
  * Voices: neighbours complain with details of their day, Rosa tells what she sees in the workshop, Gabriela brings figures,
  * the newspaper reports, and the game only gives orders and prices.
  */
-import { COSTO, Estado, NOMBRES, PESO, aplica, arregla, azar, costoMes, enColor, parteColor, type Falta } from './modelo';
+import { costoDe, Estado, NOMBRES, PESO, aplica, arregla, azar, costoMes, enColor, parteColor, type Falta } from './modelo';
 
 export type Quien = 'carmen' | 'rosa' | 'gaby' | 'marcelo' | 'ines' | 'ramiro' | 'paula' | 'lorena' | 'luis' | 'fabian' | 'andrea' | 'mayra' | 'tecnico' | 'vecino' | 'vecina';
 export const GENTE: Record<Quien, { n: string; r: string }> = {
@@ -185,7 +185,7 @@ export const VECINOS: { n: string; u: string; q: 'vecino' | 'vecina'; a: string;
   { n: 'Luis Tasiguano', u: 'luchotasi', q: 'vecino', a: 'El coche del bebé pesa más que el bebé, y lo subo por las gradas.', d: 'Subimos los tres, con coche y todo.' },
   { n: 'Wilson Cuichán', u: 'wcuichan', q: 'vecino', a: 'Última estación y última fuerza: aquí se sube a pie.', d: 'Llegué arriba sin parar a respirar.' },
 ];
-export const costoObra = (s: Estado, i: number) => (s.est[i].falta ? COSTO[s.est[i].falta!] : 0);
+export const costoObra = (s: Estado, i: number) => costoDe(s.est[i]);
 
 // ---------- news of the month ----------
 export function aviso(a: { k: string; st?: number; n?: number }, s: Estado): { t: string; h?: Titular } {
@@ -201,6 +201,9 @@ export function aviso(a: { k: string; st?: number; n?: number }, s: Estado): { t
     case 'luz': return { t: 'Subieron la luz y los sueldos: USD 0,25 M más cada mes.' };
     case 'viral': return { t: `La queja de ${S} llegó a la prensa. Lleva meses esperando.` };
     case 'robo': return { t: `Robos en ${S}. Hay menos guardias.` };
+    case 'otra': return { t: `${S} volvió a fallar: ${FALTA[s.est[a.st!].falta ?? 'falla'].t.toLowerCase()}.` };
+    case 'premio': return { t: `La ciudad pagó la obra de ${S}. La vas a ver apenas empiece el mes.` };
+    case 'premioCaja': return { t: 'El Municipio entregó USD 0,5 M para lo que sigue.' };
     case 'vida': return { t: a.st! % 3 === 0 ? `Un coro cantó villancicos fuera de temporada en ${S}.` : a.st! % 3 === 1 ? `Se casaron dos personas que se conocieron en ${S}.` : `Un perro viajó solo hasta ${S} y volvió.` };
   }
   return { t: '' };

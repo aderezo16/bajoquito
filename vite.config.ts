@@ -13,7 +13,7 @@ function legacyGame(): Plugin {
     name: 'legacy-game',
     configureServer(server) { server.watcher.add(dir); server.watcher.on('change', f => { if (f.startsWith(dir)) server.ws.send({ type: 'full-reload' }); }); },
     transformIndexHtml(html, ctx) {
-      if (!ctx.filename.endsWith('/index.html')) return html;
+      if (!ctx.filename.endsWith('/clasico.html')) return html;
       const js = code();
       if (/<\/script|<!--/i.test(js)) throw new Error('legacy code contains </script or <!--');
       return html.replace('<!--LEGACY-->', `<script>\n${js}\n</script>`);
@@ -28,6 +28,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
-    rollupOptions: { input: { main: resolve(__dirname, 'index.html'), catalogo: resolve(__dirname, 'catalogo.html'), prueba: resolve(__dirname, 'prueba.html') } },
+    rollupOptions: { input: { juego: resolve(__dirname, 'index.html'), clasico: resolve(__dirname, 'clasico.html'), catalogo: resolve(__dirname, 'catalogo.html'), prueba: resolve(__dirname, 'prueba.html') } },
   },
 });
