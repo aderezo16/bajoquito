@@ -130,7 +130,7 @@ export function cierraMes(s: Estado): Cierre {
   if (s.compra) { if (s.compra.paga === m) { s.caja -= s.compra.valor; av.push({ k: 'paga', tono: 'mixto' }); } if (s.compra.llega === m) { s.repuestos = cl(s.repuestos + 46); av.push({ k: 'llega', tono: 'bien', n: m - s.compra.desde }); s.compra = null; } }
   if (s.contraloria === m) { s.contraloria = null; s.caja -= .4; s.gente = cl(s.gente - 4); s.concejo = cl(s.concejo - 10); av.push({ k: 'contraloria', tono: 'mal' }); }
   s.est.forEach((e, i) => { if (e.anuncio === m) { s.otros += valorAnuncio(i); e.anuncio = 99; av.push({ k: 'anuncio', tono: 'bien', st: i, n: valorAnuncio(i) }); } });
-  if (m === 4) { s.fijos += .25; av.push({ k: 'luz', tono: 'mal', n: .25 }); }                      // the bill goes up in April, as every year
+  if (m === 4) { s.fijos += .4; av.push({ k: 'luz', tono: 'mal', n: .4 }); }                      // the bill goes up in April, as every year
   // trains: this month you see what was done in the workshop last month
   const piezas = s.repuestos < 12 ? .1 : s.repuestos < 32 ? .7 : 1;
   s.trenes = cl(s.trenes + R.efecto[s.mantAntes] * piezas - R.desgaste * R.ritmo[s.frec]); s.mantAntes = s.mant; s.repuestos = cl(s.repuestos - R.gastoRepuestos);
@@ -142,7 +142,7 @@ export function cierraMes(s: Estado): Cierre {
   // neighbourhoods that wait too long go to the press
   const espera = s.est.findIndex((e, i) => e.falta && m - e.desde >= 5 && !s.memoria['viral' + i]); if (espera >= 0 && azar(s) < .4) { s.memoria['viral' + espera] = m; s.gente = cl(s.gente - 3); av.push({ k: 'viral', tono: 'mal', st: espera }); }
   // what was fixed also wears out: from May on, now and then a station goes back to its old trouble
-  if (m >= 5 && m < 11 && enColor(s) >= 11 && azar(s) < (s.serv === 'f' ? .16 : .34)) { const l = s.est.map((_, i) => i).filter(i => !s.est[i].falta && FALTAS[i] && FALTAS[i] !== 'escalera' && m - s.est[i].desde >= 3); if (l.length) { const i = l[Math.floor(azar(s) * l.length)]; s.est[i].falta = FALTAS[i]; s.est[i].desde = m; av.push({ k: 'otra', tono: 'mal', st: i }); } }
+  if (m >= 5 && m < 11 && enColor(s) >= 11 && azar(s) < (s.serv === 'f' ? .2 : .42)) { const l = s.est.map((_, i) => i).filter(i => !s.est[i].falta && FALTAS[i] && FALTAS[i] !== 'escalera' && m - s.est[i].desde >= 3); if (l.length) { const i = l[Math.floor(azar(s) * l.length)]; s.est[i].falta = FALTAS[i]; s.est[i].desde = m; av.push({ k: 'otra', tono: 'mal', st: i }); } }
   if (s.serv === 'r' && azar(s) < .45) { s.gente = cl(s.gente - 3); av.push({ k: 'robo', tono: 'mal', st: [6, 7, 12, 0][Math.floor(azar(s) * 4)] }); }
   if (azar(s) < .5) av.push({ k: 'vida', tono: s.gente >= 55 ? 'bien' : 'mixto', st: Math.floor(azar(s) * 15) });
   const temp = m === 2 ? .97 : m === 7 || m === 8 ? .95 : m === 9 ? 1.04 : 1;
@@ -162,7 +162,7 @@ export function cierraMes(s: Estado): Cierre {
 export const ingresoNuevo = (s: Estado) => s.subsidio > R.subsidio + .01 || s.pasaje > R.pasaje || !!s.pasajePend || s.est.some(e => e.anuncio > 0);
 /** The city votes on whether you stay. */
 export function votacion(s: Estado) {
-  const v = 50 + (s.gente - 56.8) * 1.1 + (parteColor(s) - .72) * 20 + (s.caja < 0 ? -11 : 0) - s.graves * 3.5 + (s.trenes - 70) * .2 + (s.memoria.voto ?? 0) + (azar(s) - .5) * 2;
+  const v = 50 + (s.gente - 60) * 1.1 + (parteColor(s) - .72) * 20 + (s.caja < 0 ? -11 : 0) - s.graves * 3.5 + (s.trenes - 70) * .2 + (s.memoria.voto ?? 0) + (azar(s) - .5) * 2;
   return Math.round(cl(v, 9, 91) * 10) / 10;
 }
 /** What kind of manager you were, from what you did most. */

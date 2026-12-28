@@ -78,7 +78,7 @@ export function sugerencias(s: Estado, max = 3): Sugerencia[] {
   const l: Sugerencia[] = [], T = trimestre(s.mes), saldo = saldoMes(s), faltan = 12 - s.mes, prev = s.caja + saldo * Math.min(6, faltan + 1) - (s.compra && s.compra.paga >= s.mes ? s.compra.valor : 0);
   const pon = (lugar: Lugar, id: string, t: string, cost: string, urgencia: number) => { const p = panel(s, lugar); l.push({ lugar, quien: p.quien, u: p.u, id, t, s: cost, urgencia }); };
   if (s.mes - s.falloGrave <= 2 && s.repuestos < 16 && !s.compra?.urgente && s.caja > 5) pon('taller', 'urgente', 'Comprar repuestos de urgencia', usd(R.urgente), 96);
-  if (!s.compra && s.repuestos < 52 && s.mes <= 8) pon('bodega', 'repuestos', 'Pedir repuestos', `${usd(R.compra)} en ${mes(s.mes + 2)}`, 92);
+  if (!s.compra && s.repuestos < R.gastoRepuestos * (13 - s.mes) - 10 && s.mes <= 7 && (s.mes < 4 || s.caja > R.compra * .8)) pon('bodega', 'repuestos', 'Pedir repuestos', `${usd(R.compra)} en ${mes(s.mes + 2)}`, 92);
   if (s.mant === 'r') pon('taller', 'mant', 'Devolverle el dinero al taller', 'No gasta firma', 90); else if (s.trenes < 75 && s.mant !== 'f') pon('taller', 'mant', 'Cuidar más los trenes', 'No gasta firma', 84);
   if (T >= 1) {
     const apuro = prev < 1.5 ? 24 : prev < 3 ? 12 : 0, falta = !ingresoNuevo(s) ? 10 : 0;

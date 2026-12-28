@@ -35,7 +35,7 @@ El motor de dibujo está en `src/ink/` (tinta, personas con esqueleto, buses, gr
 
 ### Equilibrio
 
-`tests/balance.test.ts` juega miles de años enteros: recortar el mantenimiento nunca gana, no hacer nada pierde, y hacer caso a lo que pide la gente gana cerca de 8 de cada 10 veces. Si cambias un número en `modelo.ts`, corre `npm test`.
+`tests/balance.test.ts` juega miles de años enteros: recortar el mantenimiento nunca gana, no hacer nada pierde, y hacer caso a lo que pide la gente gana casi siempre si además respondes bien los casos. Si cambias un número en `modelo.ts`, corre `npm test`.
 
 ## Comandos
 

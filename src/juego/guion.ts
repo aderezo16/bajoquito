@@ -198,7 +198,7 @@ export function aviso(a: { k: string; st?: number; n?: number }, s: Estado): { t
     case 'alza': return { t: `Desde hoy el pasaje cuesta ${usd(a.n!, 2)}.` };
     case 'contraloria': return { t: 'La Contraloría sancionó una compra sin concurso: USD 0,4 M.' };
     case 'anuncio': return { t: `La publicidad de ${S} ya paga.` };
-    case 'luz': return { t: 'Subieron la luz y los sueldos: USD 0,25 M más cada mes.' };
+    case 'luz': return { t: `Subieron la luz y los sueldos: ${usd(a.n!)} más cada mes.` };
     case 'viral': return { t: `La queja de ${S} llegó a la prensa. Lleva meses esperando.` };
     case 'robo': return { t: `Robos en ${S}. Hay menos guardias.` };
     case 'otra': return { t: `${S} volvió a fallar: ${FALTA[s.est[a.st!].falta ?? 'falla'].t.toLowerCase()}.` };

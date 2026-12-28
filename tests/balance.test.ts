@@ -12,7 +12,7 @@ function gana(caso: (s: S, id: string) => 0 | 1, mes: (s: S) => void, n = 400) {
 }
 const recorta = () => gana((_s, id) => (id === 'ahorro' ? 0 : 1), s => { s.mant = 'r'; while (obra(s)); });
 const cuida = () => gana((_s, id) => (id === 'ahorro' || id === 'directa' ? 1 : 0), s => {
-  s.mant = s.caja > .5 ? 'f' : 'n'; if (!s.compra && s.repuestos < 60 && s.mes < 8) M.pideRepuestos(s);
+  s.mant = s.caja > .5 ? 'f' : 'n'; if (!s.compra && s.mes <= 2) M.pideRepuestos(s);
   if (s.mes > 3 && queda(s) < 2 && s.firmas) { if (M.probAlcalde(s) > .35) M.pideAlcalde(s); else if (M.votosConcejo(s, .5).p > .42) M.pideAlza(s, .5); else M.rindeCuentas(s); } while (obra(s));
 });
 describe('the mandate teaches what it should', () => {
