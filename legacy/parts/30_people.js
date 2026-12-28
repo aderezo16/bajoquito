@@ -30,43 +30,43 @@ const PEOPLE={
 const CIT=['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10','c11','c12','c13'];
 const HANDLE={pren:'paulaortiz',conc:'concejalamera',ciu:'carmentipan',alc:'despachoalcaldia',mov:'movilidaduio',seg:'segmetro',op:'fchavez',rosa:'rosaandrade',gaby:'gabyrios'};
 const DIL=[
- {id:'ruido',tt:'Frenos con ruido',p:'rosa',eps:[1,2,3,4],t:'Un tren hace un ruido extraño en los frenos. Puedo sacarlo una semana para revisarlo, pero habrá menos trenes y más espera en los andenes.',o:[
+ {id:'ruido',tt:'Frenos con ruido',p:'rosa',eps:[1,2,3,4],t:'El tren 07 chilla al frenar y no me gusta cómo suena. Si me lo deja una semana, lo abro y lo reviso. Esa semana la gente va a esperar más en el andén.',o:[
    ['Retirarlo y revisarlo','wrench',[['wrench','+4 estado técnico',1],['users','−2% pasajeros este mes',0]],s=>{s.pax*=.98;s.salud+=4}],
    ['Mantenerlo operando','train',[['users','Sin pérdida de pasajeros',1],['alert','Más riesgo de falla este mes',0]],s=>{s.riskBonus+=.12}]]},
- {id:'ahorro',tt:'El Municipio pide ahorrar',p:'gaby',eps:[1,2,4],t:'El Municipio nos pide ahorrar. Podríamos bajar el mantenimiento a la mitad; nadie lo notaría de inmediato.',o:[
-   ['Recortar el mantenimiento','coin',[['coin','Ahorras USD 0,6 M al mes',1],['wrench','Los trenes se deterioran en 3 meses',0]],s=>{s.mant='r';s.cap+=3}],
+ {id:'ahorro',tt:'El Municipio pide ahorrar',p:'gaby',eps:[1,2,4],t:'El Municipio pide que ahorremos. La única cuenta que da es bajar el mantenimiento a la mitad. Este mes no lo nota nadie. El que sigue, no le prometo nada.',o:[
+   ['Recortar el mantenimiento','coin',[['coin','Ahorras USD 0,6 M al mes',1],['wrench','En 3 meses los trenes se resienten',0]],s=>{s.mant='r';s.cap+=3}],
    ['Mantener el gasto','wrench',[['wrench','Los trenes siguen en forma',1],['landmark','−4 capital político',0]],s=>{s.cap-=4}]]},
- {id:'salarios',tt:'Los técnicos piden aumento',p:'rosa',eps:[1,2,3,4],t:'Los técnicos piden un aumento. En el sector privado les pagan más y algunos ya se están yendo.',o:[
+ {id:'salarios',tt:'Los técnicos piden aumento',p:'rosa',eps:[1,2,3,4],t:'Se me fueron dos técnicos a una fábrica que les paga más. Los que quedan piden un aumento, y son los que se saben los trenes de memoria.',o:[
    ['Aprobar el aumento','users',[['wrench','+2 estado técnico',1],['coin','+USD 0,1 M al mes en salarios',0]],s=>{s.fx.sal+=.1;s.salud+=2}],
-   ['Negarlo','coin',[['coin','Sin costo adicional',1],['wrench','−4 estado técnico: se van expertos',0]],s=>{s.salud-=4}]]},
- {id:'directa',tt:'Compra sin licitación',p:'prov',eps:[2,3,4],t:'Tengo repuestos listos. Se los entrego la próxima semana por USD 1,5 M, sin licitación: firmamos un contrato directo y listo.',o:[
+   ['Negarlo','coin',[['coin','Sin costo adicional',1],['wrench','−4 estado técnico: se van los buenos',0]],s=>{s.salud-=4}]]},
+ {id:'directa',tt:'Compra sin licitación',p:'prov',eps:[2,3,4],t:'Gerente, tengo los repuestos en mi bodega. USD 1,5 M y el lunes los descargo. Nos ahorramos la licitación, firmamos usted y yo, y todos contentos.',o:[
    ['Aceptar el contrato directo','box',[['box','+30 repuestos ya',1],['landmark','Alto riesgo de sanción de Contraloría',0],['coin','−USD 1,5 M',0]],s=>{s.rep+=30;s.caja-=1.5;if(Math.random()<.6)s.contra=s.mes+3}],
    ['Rechazar y seguir la ley','landmark',[['landmark','Sin riesgo legal',1],['clock','Esperas el proceso normal',0]],s=>{}]]},
- {id:'estud',tt:'Pasaje gratis para estudiantes',p:'conc',eps:[2,3,4],t:'Propongo que los estudiantes universitarios viajen gratis. Es justo y la gente lo va a aplaudir. ¿Me apoya en el Concejo?',o:[
+ {id:'estud',tt:'Pasaje gratis para estudiantes',p:'conc',eps:[2,3,4],t:'El jueves llevo al Concejo el pasaje gratis para universitarios. Hay chicos que caminan una hora por no pagar. ¿Digo que usted me acompaña?',o:[
    ['Apoyar la propuesta','heart',[['heart','+5 aprobación, +3 capital',1],['coin','Cobras menos por cada viaje',0]],s=>{s.apr+=5;s.cap+=3;s.tarEf-=.05}],
    ['Oponerse','coin',[['coin','Proteges los ingresos',1],['landmark','−5 capital político',0]],s=>{s.cap-=5;s.apr-=2}]]},
- {id:'prensa',tt:'La prensa pide las cifras',p:'pren',eps:[2,3,4],t:'Queremos publicar cuánto cuesta realmente cada viaje del Metro. ¿Nos entrega las cifras completas?',o:[
+ {id:'prensa',tt:'La prensa pide las cifras',p:'pren',eps:[2,3,4],t:'Voy a publicar cuánto cuesta cada viaje del Metro, con usted o sin usted. Prefiero hacerlo con sus cifras. ¿Me las pasa completas?',o:[
    ['Entregar todo','doc',[['heart','+3 aprobación ciudadana',1],['landmark','−3 capital: incomoda al Alcalde',0]],s=>{s.apr+=3;s.cap-=3}],
-   ['Declinar','x',[['landmark','El Alcalde agradece la discreción',1],['heart','−4 aprobación: la nota sale igual',0]],s=>{s.apr-=4}]]},
- {id:'fiestas',tt:'Metro gratis en fiestas',p:'alc',eps:[2,3,4],c:s=>(s.mes-1)%12===11,t:'El Alcalde quiere que el Metro sea gratis el 6 de diciembre por las fiestas de Quito. Sería un gran gesto con la ciudad.',o:[
+   ['Declinar','x',[['landmark','El Alcalde te lo agradece',1],['heart','−4 aprobación: la nota sale igual',0]],s=>{s.apr-=4}]]},
+ {id:'fiestas',tt:'Metro gratis en fiestas',p:'alc',eps:[2,3,4],c:s=>(s.mes-1)%12===11,t:'El Alcalde quiere anunciar Metro gratis el 6 de diciembre, por las fiestas. Ya tiene la foto pensada. Solo falta que usted diga que sí.',o:[
    ['Aceptar','heart',[['heart','+5 aprobación, +4 capital',1],['coin','−USD 0,4 M',0]],s=>{s.caja-=.4;s.apr+=5;s.cap+=4}],
    ['Negarse por las cuentas','coin',[['coin','Proteges la caja',1],['landmark','−6 capital político',0]],s=>{s.cap-=6}]]},
- {id:'noche',tt:'Horario nocturno',p:'ciu',eps:[3,4],t:'Las universidades piden extender el horario hasta las 23:00 para los estudiantes que salen de noche.',o:[
+ {id:'noche',tt:'Horario nocturno',p:'ciu',eps:[3,4],t:'Mi hija sale de clases a las diez de la noche y a esa hora el Metro ya cerró. Como ella hay miles. ¿Lo pueden dejar abierto hasta las 23:00?',o:[
    ['Extender el horario','clock',[['users','Más pasajeros',1],['coin','+USD 0,12 M al mes en luz y salarios',0]],s=>{s.fx.ene+=.06;s.fx.sal+=.06;s.demBonus*=1.025}],
    ['Mantener el horario','x',[['coin','Sin costo',1],['heart','−2 aprobación',0]],s=>{s.apr-=2}]]},
- {id:'ascensor',tt:'Ascensores dañados',p:'ciu',eps:[2,3,4],t:'Somos personas con discapacidad. Tres ascensores llevan semanas dañados y no podemos usar el Metro.',o:[
+ {id:'ascensor',tt:'Ascensores dañados',p:'ciu',eps:[2,3,4],t:'Tres ascensores llevan semanas parados. Quienes usamos silla de ruedas llegamos hasta la puerta del Metro y ahí nos quedamos. ¿Cuándo los arreglan?',o:[
    ['Repararlos ya con fondos propios','wrench',[['heart','+3 satisfacción, +2 aprobación',1],['coin','−USD 0,35 M',0]],s=>{s.caja-=.35;s.sat+=3;s.apr+=2}],
    ['Esperar la contratación regular','clock',[['coin','Sin gasto extra',1],['heart','−3 satisfacción y aprobación',0]],s=>{s.sat-=3;s.apr-=3}]]},
- {id:'valle',tt:'Menos trenes fuera de hora pico',p:'op',eps:[2,3,4],t:'Proponemos reducir trenes en las horas de menor demanda. El contrato lo permite y ahorraríamos dinero.',o:[
+ {id:'valle',tt:'Menos trenes fuera de hora pico',p:'op',eps:[2,3,4],t:'Entre las diez y las doce los trenes salen casi vacíos. La cláusula 14 nos deja quitar algunos en esas horas. Usted ahorra y nosotros también.',o:[
    ['Aceptar','coin',[['coin','Ahorras USD 0,2 M al mes',1],['users','−3 satisfacción: más espera',0]],s=>{s.fx.ene-=.12;s.fx.sal-=.08;s.sat-=3}],
    ['Rechazar','x',[['users','El servicio sigue igual',1],['coin','Sin ahorro',0]],s=>{}]]},
- {id:'robos',tt:'Robos en hora pico',p:'seg',eps:[3,4],t:'Aumentaron los robos en hora pico en San Francisco. Podemos contratar seguridad privada o pedir más policías al Gobierno.',o:[
+ {id:'robos',tt:'Robos en hora pico',p:'seg',eps:[3,4],t:'Once celulares robados esta semana en San Francisco, todos entre las cinco y las siete. Puedo traer guardias privados el lunes, o le pedimos policías al Gobierno y esperamos.',o:[
    ['Seguridad privada','users',[['heart','+4 satisfacción, efecto seguro',1],['coin','+USD 0,15 M al mes en seguridad',0]],s=>{s.fx.seg+=.15;s.sat+=4}],
    ['Pedir policías al Gobierno','landmark',[['coin','Gratis',1],['alert','Depende de otra institución: puede no llegar',0]],s=>{s.cap-=2;s.sat+=Math.random()<.5?3:-3}]]},
- {id:'buses',tt:'Amenaza de paro de buses',p:'mov',eps:[3,4],t:'Los operadores de buses amenazan con paralizar si no reciben su compensación a tiempo. Podemos adelantar el pago.',o:[
+ {id:'buses',tt:'Amenaza de paro de buses',p:'mov',eps:[3,4],t:'Me llamaron los operadores de buses. Si la compensación no llega esta semana, el lunes no salen. Podemos adelantarles el pago y me quitan un dolor de cabeza.',o:[
    ['Adelantar el pago','bus',[['bus','+3 integración, sin paro',1],['coin','−USD 0,5 M',0]],s=>{s.caja-=.5;s.integ+=3}],
-   ['Esperar los plazos','clock',[['coin','Sin gasto',1],['bus','−5 integración: relación tensa',0]],s=>{s.integ-=5}]]},
- {id:'extension',tt:'Anuncio de la extensión',p:'alc',eps:[4],c:s=>s.mes>=8,t:'El Alcalde quiere anunciar la extensión del Metro hacia el norte. Necesita que usted lo respalde en público y que su equipo prepare estudios.',o:[
+   ['Esperar los plazos','clock',[['coin','Sin gasto',1],['bus','−5 integración: se enfrían contigo',0]],s=>{s.integ-=5}]]},
+ {id:'extension',tt:'Anuncio de la extensión',p:'alc',eps:[4],c:s=>s.mes>=8,t:'El Alcalde va a anunciar que el Metro llega más al norte. Lo quiere a usted a su lado en la tarima, y a su equipo haciendo los estudios desde mañana.',o:[
    ['Respaldar el anuncio','mega',[['landmark','+6 capital político',1],['wrench','−2 estado técnico: el equipo se distrae',0]],s=>{s.cap+=6;s.apr+=2;s.salud-=2}],
    ['Pedir prudencia','x',[['wrench','Proteges al equipo técnico',1],['landmark','−5 capital político',0]],s=>{s.cap-=5}]]}
 ];

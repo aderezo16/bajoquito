@@ -4,7 +4,7 @@ const PROF=[[52,22,12,14],[55,20,12,13],[50,22,15,13],[48,20,18,14],[45,18,25,12
 const PROFN=['Trabajo','Estudio','Compras y trámites','Otros'],PROFC=['#3D8BFF','#C9B6FF','#FFC857','#8EA0CC'];
 const SHORTN=['Quitumbe','Morán V.','Solanda','El Calzado','El Recreo','Magdalena','San Francisco','Alameda','El Ejido','U. Central','La Pradera','Carolina','Iñaquito','Jipijapa','El Labrador'];
 const BUSB=[70,35,40,30,45,35,25,25,30,30,30,35,40,35,65];
-const STNOTE={0:'Terminal sur: llega mucha gente en buses desde los barrios del extremo sur.',4:'Junto a un gran centro comercial del sur.',6:'Centro histórico: trámites, comercio y turismo.',8:'Cerca de parques y colegios grandes.',9:'La estación de los universitarios.',11:'Zona de oficinas y comercio.',12:'Corazón financiero del norte.',14:'Terminal norte: conexión con buses hacia los valles.'};
+const STNOTE={0:'Terminal sur. Aquí bajan de los buses quienes vienen de los barrios más alejados.',4:'Junto a un gran centro comercial del sur.',6:'Centro histórico: trámites, comercio y turismo.',8:'Cerca de parques y colegios grandes.',9:'La estación de los universitarios.',11:'Zona de oficinas y comercio.',12:'Corazón financiero del norte.',14:'Terminal norte: conexión con buses hacia los valles.'};
 function busShare(s,i){return Math.round(cl(BUSB[i]*(.7+.6*s.integ/100),5,90))}
 function openPax(i){if(!G)return;const s=G.s,Z=zones(s),zm={};Z.forEach(z=>zm[z.k]=z.mood);if(i!=null)G.paxSel=i;const sel=G.paxSel;
  const up=PXY.map(([x,y])=>`${x},${y-62}`),dn=PXY.map(([x,y])=>`${x},${y+66}`).reverse();
@@ -27,7 +27,7 @@ function openPax(i){if(!G)return;const s=G.s,Z=zones(s),zm={};Z.forEach(z=>zm[z.
    <div class="tlk" style="margin-top:8px">Para qué viajan</div><div class="pbarx">${pr.map((v,j)=>`<i style="width:${v}%;background:${PROFC[j]}"></i>`).join('')}</div><div class="pleg">${pr.map((v,j)=>`<span><i style="background:${PROFC[j]}"></i>${PROFN[j]} ${v}%</span>`).join('')}</div>
    <div class="pmini"><span>Llegan en bus: <b>${bs}%</b></span><span>Escaleras: <b style="color:${s.eq[k]?'#6EE3AE':'#FF8A7A'}">${s.eq[k]?'funcionan':'dañadas'}</b></span><span>Publicidad: <b>${l&&l.on?ADS[l.t].n.toLowerCase():l?'en licitación':'sin contrato'}</b></span>${G.ep.bld.includes('st')?`<button class="link" data-goto="st${k}" style="color:#FFC857">Ir a la estación →</button>`:''}</div>`}
  show(`<div class="caja px"><button class="ibtn" data-close aria-label="Cerrar" style="position:absolute;right:24px;top:22px">${ic('x',20)}</button>
-  <div class="cjh"><div class="hd" style="font-weight:600;font-size:30px">${Math.round(s.pax)} mil viajes por día</div><div style="color:#C9D5F2;font-size:15px;margin-top:2px">El Metro cruza Quito de sur a norte. Para cubrir sus costos necesitaría unos 400 mil viajes diarios.</div></div>
+  <div class="cjh"><div class="hd" style="font-weight:600;font-size:30px">${Math.round(s.pax)} mil viajes por día</div><div style="color:#C9D5F2;font-size:15px;margin-top:2px">El Metro cruza Quito de sur a norte. Con unos 400 mil viajes diarios pagaría sus propios costos.</div></div>
   <div class="cjsvg">${svg}</div>
   <div class="pbot"><div class="pdet">${det}</div><div class="pfacs"><div class="tlk">Qué mueve la demanda</div>${fac}</div></div>
   <div style="font-size:11.5px;color:#5B6B9E;margin-top:6px">Perfiles de viaje y porcentajes por estación: supuestos del juego.</div></div>`)}

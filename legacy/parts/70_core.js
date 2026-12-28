@@ -1,7 +1,7 @@
 // ===================== GAME CORE =====================
 function startEp(id){const e=EPS.find(x=>x.id===id);const s=newState(Object.assign({meses:e.months},JSON.parse(JSON.stringify(e.init))));
  G={ep:e,s,ended:false,used:[],msgs:{},toast:null,reports:[],tut:null,prev:null,dilDone:{},posts:[],mail:[],newPosts:0,mid:0,mailSel:null,mailTab:0,gTab:0,ofi:{amt:1,why:null}};PE=null;
- if(id>=2){gPost({who:'c1',place:'Usa el Metro en La Carolina',tag:'#MetroUIO',tone:'good',text:'Hoy los trenes pasaron cada 5 minutos y llegué a tiempo a la oficina. Así sí.'});gPost({who:'pren',place:'Periodista · El Andino',tag:'#CuántoCuestaElMetro',tone:'mix',text:'¿Sabía que el pasaje del Metro cubre una parte pequeña de lo que cuesta cada viaje? Esta semana publicamos las cifras.'});G.newPosts=0}
+ if(id>=2){gPost({who:'c1',place:'Usa el Metro en La Carolina',tag:'#MetroUIO',tone:'good',text:'Hoy pasó un tren cada cinco minutos y llegué a la oficina antes que mi jefe. No me lo creyó nadie.'});gPost({who:'pren',place:'Periodista · El Andino',tag:'#CuántoCuestaElMetro',tone:'mix',text:'Lo que usted paga por subirse al Metro cubre una parte pequeña del viaje. Esta semana publico cuánto falta y quién lo pone.'});G.newPosts=0}
  LAYER().innerHTML='';SCREEN='game';trains=[];setBlur(false);$('coach').classList.remove('on');VIEW=id===1?'sub':'sup';$('isoSub').style.display=VIEW==='sub'?'':'none';$('isoSup').style.display=VIEW==='sup'?'':'none';
  const pre=e.bld.filter(b=>!e.newB.includes(b));setBuildings(pre.concat(id===1?[]:[]));
  G.tBase=G.tCur=tsnap(s);G.tm=s.mes;renderGame();
@@ -27,23 +27,23 @@ function letter(){const e=G.ep;show(`<div class="modal" style="width:760px;paddi
  <p style="margin:0 0 6px">Estimado gerente:</p><p style="margin:0 0 14px">${e.letter}</p>
  <div style="font-weight:700;font-size:14px;margin-bottom:8px">Le encargamos, en ${e.months} meses:</div>
  <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">${e.goals.map(g=>`<div style="display:flex;gap:10px;align-items:center;font-size:16px">${star(22,false)}<span>${g.t}</span></div>`).join('')}</div>
- <p style="margin:0;font-size:14px;color:var(--mute)">Si la ciudad pierde la confianza (felicidad bajo 20), o si la caja cae por debajo de −USD 5 M, tendremos que pedirle la renuncia.</p>
+ <p style="margin:0;font-size:14px;color:var(--mute)">Le hablo claro: si la felicidad baja de 20 o la caja cae a menos de −USD 5 M, tendré que pedirle la renuncia.</p>
  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px"><div style="font-family:Caveat,cursive;font-size:30px;line-height:1">Marcelo Vinueza<div style="font-family:Inter;font-size:12px;color:var(--mute);font-weight:600">Jefe de despacho</div></div><button class="btn" data-start>Asumir el encargo</button></div>
 </div>`);SFX.open()}
 function afterLetter(){closeLayer();startTut();renderGame()}
-function startTut(){const T=TUTS[G.ep.id];if(T&&!PROG.tut[G.ep.id]){G.tut={i:0,list:T};setTimeout(tut,300)}else{G.toast=G.toast||{p:'rosa',t:'Bienvenido, gerente. Los puntos de color sobre cada edificio te dicen dónde hace falta tu atención.'};renderGame();monthStart()}}
+function startTut(){const T=TUTS[G.ep.id];if(T&&!PROG.tut[G.ep.id]){G.tut={i:0,list:T};setTimeout(tut,300)}else{G.toast=G.toast||{p:'rosa',t:'Bienvenido, gerente. Soy Rosa, del taller. Fíjese en los puntos de color sobre los edificios: ahí lo están esperando.'};renderGame();monthStart()}}
 // ---------- render ----------
 function goalState(g){const s=G.s,cur=g.st(s);if(cur==='ok')return['Cumplido','#3DBE8B','check'];if(cur==='bad')return['Fallado','#E5484D','x'];if(cur==='pend')return['Pendiente','#F2A93B','clock'];const pe=projEnd();return g.end(pe)?['En camino','#3DBE8B','check']:['En riesgo','#F2A93B','alert']}
 function missions(){const s=G.s,e=G.ep,b=e.bld,M=[],pe=projEnd();
- if(b.includes('bodega')&&!s.compra&&!s.emerg&&s.rep<50)M.push(['red','Comprar repuestos','La bodega se vacía y comprar tarda 4–8 meses','bodega']);
- if(s.mant==='r')M.push(['amb','El mantenimiento está recortado','En 3 meses los trenes lo van a sentir','taller']);
+ if(b.includes('bodega')&&!s.compra&&!s.emerg&&s.rep<50)M.push(['red','Comprar repuestos','Quedan pocos y un pedido tarda de 4 a 8 meses','bodega']);
+ if(s.mant==='r')M.push(['amb','El mantenimiento está recortado','Los trenes lo sentirán en 3 meses','taller']);
  if(s.salud<70&&s.mant!=='f')M.push(['red','Los trenes están cansados','Sube el mantenimiento en el taller','taller']);
  if(b.includes('municipio')&&pe.caja<0)M.push([s.caja<1?'red':'amb','Las cuentas no cierran',`Al ritmo actual terminarás con ${money(pe.caja)}`,'fin']);
  const br=s.eq.map((x,i)=>x?null:i).filter(x=>x!=null);if(b.includes('st')&&br.length)M.push(['amb','Escaleras dañadas en '+STN[br[0]],'Repararlas cuesta USD 0,15 M','st'+br[0]]);
  if(b.includes('terminal')&&s.integ+s.integPend<60)M.push(['amb','Conecta los barrios con el Metro','Negocia con los buses en la terminal','terminal']);
  if(b.includes('st')&&s.loc.filter(l=>l).length<3&&s.ap>0)M.push(['ok','Gana ingresos con publicidad','Licita publicidad en las estaciones más concurridas','stad']);
  const pm=pendCount();if(pm&&M.length<3)M.push(['amb',pm+' pendiente'+(pm>1?'s':'')+' en la bandeja','Tu equipo espera instrucciones','correo']);
- if(fel(s)<45&&b.includes('concejo'))M.push(['amb','La ciudad está molesta','Con poca felicidad, el Concejo y el Alcalde te apoyan menos','apr']);
+ if(fel(s)<45&&b.includes('concejo'))M.push(['amb','La ciudad está molesta','El Concejo y el Alcalde te apoyan menos cuando la gente se queja','apr']);
  if(!M.length)M.push(['ok','Todo en orden','Cierra el mes cuando estés listo','close']);M.sort((a,b)=>({red:0,amb:1,ok:2})[a[0]]-({red:0,amb:1,ok:2})[b[0]]);
  return M.slice(0,3)}
 function renderGame(){if(!G)return;const s=G.s,e=G.ep,m=Math.min(s.mes,e.months);if(!G.ended)mailSync();if(G.tm!==s.mes){G.tBase=G.tCur||tsnap(s);G.tCur=tsnap(s);G.tm=s.mes}
